@@ -240,8 +240,9 @@ For each element, the runtime resolves tracking in this order:
 2. Per-element `data-ctfl-track-*` override.
 3. Global automatic tracking state and the element registry.
 
-`reset()` stops interaction trackers but keeps manual element overrides, so registered elements
-resume when interactions are enabled again, as attribute-discovered elements do. Overrides for
+`reset()` restarts interaction trackers, so pending view and hover callbacks from the previous
+profile are discarded while automatic tracking settings and manual element overrides carry over
+without any further calls. Overrides for
 elements removed from the document are dropped automatically. A `data` option may be a function;
 it is called each time an event payload is built, so it can return current values. `destroy()` clears
 the overrides and also disconnects DOM observers and browser lifecycle listeners. Delayed view and hover callbacks from

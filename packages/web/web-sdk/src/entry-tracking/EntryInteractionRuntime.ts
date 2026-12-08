@@ -159,9 +159,9 @@ export class EntryInteractionRuntime {
   }
 
   public reset(): void {
-    // Element overrides are consumer registrations bound to an element's lifetime, like DOM
-    // attributes, so they survive a reset and resume when interactions are enabled again.
-    this.stopAllEntryInteractions()
+    // Stopping cancels pending callbacks from the previous profile. Auto-tracking settings and
+    // element overrides are consumer configuration, so they survive and restart immediately.
+    this.restartCurrentInteractions()
   }
 
   public destroy(): void {

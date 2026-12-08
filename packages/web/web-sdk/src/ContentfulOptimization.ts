@@ -519,11 +519,11 @@ class ContentfulOptimization extends CoreStateful implements CoreBridgeHost {
   reset(): void {
     if (this.getRuntimeResetToken() === undefined) return
     this.currentPageTracker.reset()
-    this.entryInteractionRuntime?.reset()
     removeCookie(ANONYMOUS_ID_COOKIE, this.cookieAttributes)
     LocalStore.reset()
     clearProfilelessHandoffDurableContinuity()
     super.reset()
+    this.entryInteractionRuntime?.reset()
   }
 
   override consent(accept: ConsentInput): void {
