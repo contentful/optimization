@@ -1,20 +1,52 @@
 import type {
   OptimizedEntryLoadingTargetDisplay,
   OptimizedEntryMetadata,
+  OptimizedEntryTrackingAttributes,
 } from '@contentful/optimization-web/presentation'
 import type { ChainModifiers, EntrySkeletonType, LocaleCode } from 'contentful'
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties, JSX, ReactNode } from 'react'
 import type { OptimizationSdk } from '../context/OptimizationContext'
 
 export type LoadingFallback = ReactNode | (() => ReactNode)
 export type ErrorFallback = ReactNode | ((error: Error) => ReactNode)
-export type WrapperElement = 'div' | 'span'
+/**
+ * HTML void elements. They cannot have children, so they cannot host optimized entry content.
+ */
+const VOID_ELEMENTS = [
+  'area',
+  'base',
+  'br',
+  'col',
+  'embed',
+  'hr',
+  'img',
+  'input',
+  'keygen',
+  'link',
+  'meta',
+  'param',
+  'source',
+  'track',
+  'wbr',
+] as const
+type VoidElement = (typeof VOID_ELEMENTS)[number]
+const VOID_ELEMENT_NAMES: ReadonlySet<string> = new Set(VOID_ELEMENTS)
+export type WrapperElement = Exclude<keyof JSX.IntrinsicElements, VoidElement>
 export interface OptimizedEntryRenderContext<
   S extends EntrySkeletonType = EntrySkeletonType,
   M extends ChainModifiers = ChainModifiers,
   L extends LocaleCode = LocaleCode,
 > extends OptimizedEntryMetadata<S, M, L> {
   readonly getMergeTagValue: OptimizationSdk['getMergeTagValue']
+  /**
+   * `data-ctfl-*` attributes to spread onto the element that should be tracked.
+   *
+   * @remarks
+   * Populated only when the component renders without a wrapper (`as={false}`). With a wrapper,
+   * the wrapper carries the attributes and this is empty, so spreading it again would track the
+   * entry twice. Also empty while the entry is unresolved.
+   */
+  readonly trackingAttributes: OptimizedEntryTrackingAttributes
 }
 export type RenderProp<
   S extends EntrySkeletonType = EntrySkeletonType,
@@ -75,4 +107,108 @@ export function resolveLoadingLayoutTargetStyle(
     display: targetDisplay,
     visibility: isInvisible ? 'hidden' : undefined,
   }
+}
+
+/**
+ * Report whether a wrapper element name is a void element that cannot have children.
+ *
+ * @remarks
+ * The `WrapperElement` type already excludes void elements; this guards untyped callers and casts.
+ */
+export function isVoidWrapperElement(element: string): boolean {
+  return VOID_ELEMENT_NAMES.has(element)
+}
+
+/**
+ * Neutral element rendered inside the wrapper to reserve layout while loading.
+ */
+export interface LoadingLayoutTarget {
+  readonly element: 'div' | 'span'
+  readonly display: OptimizedEntryLoadingTargetDisplay
+}
+
+/** Inline-level hosts: a `span` child is valid and flows inline with them. */
+const INLINE_HOSTS: ReadonlySet<string> = new Set([
+  'a',
+  'abbr',
+  'b',
+  'bdi',
+  'bdo',
+  'cite',
+  'code',
+  'data',
+  'dfn',
+  'em',
+  'i',
+  'kbd',
+  'label',
+  'mark',
+  'q',
+  's',
+  'samp',
+  'small',
+  'span',
+  'strong',
+  'sub',
+  'sup',
+  'time',
+  'u',
+  'var',
+])
+
+/** Block-level hosts that only allow phrasing content, so they take a block-displayed `span`. */
+const PHRASING_ONLY_BLOCK_HOSTS: ReadonlySet<string> = new Set([
+  'button',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'legend',
+  'p',
+  'pre',
+  'summary',
+])
+
+/** Block-level hosts that allow flow content, so they take a `div`. */
+const FLOW_HOSTS: ReadonlySet<string> = new Set([
+  'address',
+  'article',
+  'aside',
+  'blockquote',
+  'caption',
+  'dd',
+  'details',
+  'dialog',
+  'div',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'header',
+  'li',
+  'main',
+  'nav',
+  'section',
+  'td',
+  'th',
+])
+
+/**
+ * Pick the neutral loading layout target for a wrapper by its HTML content model.
+ *
+ * @returns `undefined` when no nested element is valid inside the wrapper, such as list, table,
+ * select, SVG, or any element not known to accept `div` or `span` children. The wrapper itself
+ * then acts as the loading layout target.
+ */
+export function resolveLoadingLayoutTarget(
+  wrapper: WrapperElement,
+): LoadingLayoutTarget | undefined {
+  if (INLINE_HOSTS.has(wrapper)) return { element: 'span', display: 'inline' }
+  if (PHRASING_ONLY_BLOCK_HOSTS.has(wrapper)) return { element: 'span', display: 'block' }
+  if (FLOW_HOSTS.has(wrapper)) return { element: 'div', display: 'block' }
+
+  return undefined
 }

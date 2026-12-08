@@ -14,6 +14,7 @@ import {
   type OptimizedEntrySdk,
   type OptimizedEntrySnapshot,
   type OptimizedEntrySourceSnapshot,
+  type OptimizedEntryTrackingAttributes,
 } from '@contentful/optimization-web/presentation'
 import type { ChainModifiers, Entry, EntrySkeletonType, LocaleCode } from 'contentful'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -27,6 +28,14 @@ interface UseOptimizedEntrySharedParams {
   liveUpdates?: boolean
   /** Callback invoked when SDK-managed entry fetching fails. */
   onEntryError?: (error: Error) => void
+  /** Marks the element that receives `trackingAttributes` as a click target. */
+  clickable?: boolean
+  /** Per-entry click tracking override applied through `trackingAttributes`. */
+  trackClicks?: boolean
+  /** Per-entry hover tracking override applied through `trackingAttributes`. */
+  trackHovers?: boolean
+  /** Per-entry view tracking override applied through `trackingAttributes`. */
+  trackViews?: boolean
 }
 
 export type UseOptimizedEntryBaselineParams<
@@ -96,6 +105,24 @@ export interface UseOptimizedEntryResult<TEntry extends Entry | undefined = Entr
   isPresentationReady: boolean
   /** Whether the current entry has been resolved and metadata can be consumed. */
   isResolved: boolean
+  /**
+   * Whether the resolved variant deliberately renders no visible content.
+   *
+   * @remarks
+   * Render nothing for the entry when this is `true`. Tracking attributes are still provided so an
+   * element you keep in the DOM remains the tracking target.
+   */
+  isEmptyVariant: boolean
+  /**
+   * `data-ctfl-*` attributes to spread onto the element that should be tracked.
+   *
+   * @remarks
+   * Empty until the entry is resolved, matching the attributes `OptimizedEntry` applies to its
+   * wrapper. Spread them onto a DOM element, or onto a component that forwards `data-*` props to
+   * one. Unlike `OptimizedEntry`, the hook does not block a nested entry that shares a baseline
+   * entry ID; each element carrying the attributes is tracked as a separate target.
+   */
+  trackingAttributes: OptimizedEntryTrackingAttributes
   /** Baseline, resolved-entry, and optimization metadata for render surfaces. */
   metadata: OptimizedEntryMetadataFor<Exclude<TEntry, undefined>> | undefined
   /** Full resolved entry data returned by the SDK resolver. */
@@ -346,7 +373,11 @@ export function useOptimizedEntry(params: UseOptimizedEntryParams): UseOptimized
   const baselineEntry = managedEntry.entry ?? loadingEntry
   const snapshot = useOptimizedEntrySnapshot({
     baselineEntry,
+    clickable: params.clickable,
     liveUpdates: params.liveUpdates,
+    trackClicks: params.trackClicks,
+    trackHovers: params.trackHovers,
+    trackViews: params.trackViews,
   })
   const hasEntry = managedEntry.entry !== undefined
   const isPresentationReady = hasEntry && snapshot.isPresentationReady
@@ -363,6 +394,8 @@ export function useOptimizedEntry(params: UseOptimizedEntryParams): UseOptimized
     }),
     isPresentationReady,
     isResolved: hasEntry && snapshot.isResolved,
+    isEmptyVariant: snapshot.isEmptyVariant,
+    trackingAttributes: snapshot.hostAttributes,
     metadata: hasEntry ? snapshot.metadata : undefined,
     resolvedData: snapshot.resolvedData,
     selectedOptimization: hasEntry ? snapshot.selectedOptimization : undefined,

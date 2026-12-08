@@ -558,6 +558,56 @@ Use `OptimizedEntry` props to configure Web SDK entry-tracking attributes withou
 state, variant index, and duplication scope from the resolved entry state. View and hover timing use
 the Web SDK's fixed thresholds and intervals.
 
+By default the wrapper is a `div` with `display: contents`, so it adds no layout box. Use `as` to
+choose any other non-void intrinsic element. When you choose an element for its semantics, such as
+`li`, `ul`, `nav`, table parts, or headings, also pass `displayContents={false}` so it keeps its
+default display and accessibility semantics:
+
+```tsx
+<ul>
+  <OptimizedEntry baselineEntry={entry} as="li" displayContents={false}>
+    {(resolvedEntry) => <CardContent entry={resolvedEntry} />}
+  </OptimizedEntry>
+</ul>
+```
+
+Keep the default for plain `div` or `span` wrappers.
+
+To stay in `OptimizedEntry` without a wrapper element, pass `as={false}` and spread the render
+context's `trackingAttributes` onto your own element. Without a wrapper there is nothing to hide
+while loading, so the baseline is withheld until the 5-second reveal timeout and only
+`loadingFallback` renders before then. An empty variant renders nothing and is not tracked.
+`trackingAttributes` is empty when a wrapper is present, so spreading it never double-tracks:
+
+```tsx
+<OptimizedEntry baselineEntry={entry} as={false} loadingFallback={<CardSkeleton />}>
+  {(resolvedEntry, { trackingAttributes }) => (
+    <article {...trackingAttributes}>
+      <CardContent entry={resolvedEntry} />
+    </article>
+  )}
+</OptimizedEntry>
+```
+
+For analytics-only use, `useOptimizedEntry` also returns `trackingAttributes` and
+`isEmptyVariant`. Spread `trackingAttributes` onto the element you render, or onto a component that
+forwards `data-*` props to a DOM element. They are empty until the entry is resolved. The hook
+accepts `clickable`, `trackClicks`, `trackHovers`, and `trackViews` to shape them, and it does not
+apply `OptimizedEntry`'s nested-duplicate guard or loading-state layout handling:
+
+```tsx
+function Card({ baselineEntry }) {
+  const { entry, isEmptyVariant, trackingAttributes } = useOptimizedEntry({ baselineEntry })
+
+  if (isEmptyVariant) return null
+  return (
+    <article {...trackingAttributes}>
+      <CardContent entry={entry} />
+    </article>
+  )
+}
+```
+
 Use `sdk.tracking.enableElement(...)` from `useOptimization()` for manual element overrides.
 
 ### Router page events

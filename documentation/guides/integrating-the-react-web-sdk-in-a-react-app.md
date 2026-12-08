@@ -654,9 +654,26 @@ Two more facts hold everywhere:
   _different_ baseline ids are fine.
 - **`OptimizedEntry` wraps content in a layout-neutral element** with `display: contents` by
   default, so it does not affect layout. Use the `as` prop when the wrapper must be a specific
-  element; it accepts only `'div'` or `'span'` (default `'div'`), so it cannot be an arbitrary
-  element such as `'section'`. It also accepts plain node children when the markup does not need the
-  resolved entry; the wrapper still resolves metadata and emits tracking attributes.
+  element; it accepts any intrinsic element name (default `'div'`), such as `'section'` or `'li'`.
+  Void elements such as `'img'` or `'input'` are rejected by the type; an untyped caller that passes
+  one still gets a `div` and a logged warning in every environment.
+  - **Pair semantic or structural elements with `displayContents={false}`.** `display: contents`
+    removes the element's own box, which can drop list, table, or heading behavior from layout and,
+    in some browsers, from the accessibility tree. When you choose `as` for its semantics, such as
+    `'li'`, `'ul'`, `'nav'`, table parts, or headings, also pass `displayContents={false}` so the
+    element keeps its default display. Keep the default for plain `div` or `span` wrappers.
+  - While loading, the SDK renders a neutral `div` or `span` inside the wrapper to reserve layout,
+    chosen by the wrapper's content model. For wrappers that cannot contain either, such as `'ul'`,
+    `'tr'`, `'select'`, or SVG elements, the wrapper itself is hidden and no nested element is
+    added.
+  - **Pass `as={false}` when no wrapper element is appropriate.** The render prop's context then
+    includes `trackingAttributes`; spread them onto the element you render. There is no element to
+    hide while loading, so the baseline is withheld until the 5-second reveal timeout and only
+    `loadingFallback` renders before then. An empty variant renders nothing and is not tracked.
+    `trackingAttributes` is empty when a wrapper is present, so it never double-tracks.
+    `useOptimizedEntry` returns `trackingAttributes` and `isEmptyVariant` for analytics-only use.
+  - `OptimizedEntry` also accepts plain node children when the markup does not need the resolved
+    entry; the wrapper still resolves metadata and emits tracking attributes.
 
 For the resolver contract, see
 [TypeScript content-model choices](../concepts/entry-personalization-and-variant-resolution.md#typescript-content-model-choices).

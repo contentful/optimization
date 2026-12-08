@@ -308,7 +308,8 @@ entry ID are treated as separate sticky targets.
 ### `display: contents` wrappers
 
 React Web renders `OptimizedEntry` with `display: contents` by default so the wrapper can carry
-tracking metadata without adding a layout box. Because the wrapper has no box of its own, view
+tracking metadata without adding a layout box. Pass `displayContents={false}` to render a normal
+box instead. Because the wrapper has no box of its own, view
 tracking resolves what rendered area to measure.
 
 When the wrapper has one rendered element child and no visible text, the view detector observes that

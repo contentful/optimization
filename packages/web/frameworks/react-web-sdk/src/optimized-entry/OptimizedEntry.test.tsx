@@ -15,6 +15,7 @@ import { renderToString } from 'react-dom/server'
 import { isEntryOfContentType } from '../api-schemas'
 import { OptimizationHydrationContext } from '../context/OptimizationHydrationContext'
 import { useEntryResolver } from '../hooks/useEntryResolver'
+import { logger } from '../logger'
 import { OptimizationRoot } from '../root/OptimizationRoot'
 import { OptimizedEntry, type OptimizedEntryProps } from './OptimizedEntry'
 import {
@@ -964,6 +965,159 @@ describe('OptimizedEntry', () => {
     await spanView.unmount()
   })
 
+  it('renders no wrapper and exposes tracking attributes to the render prop with as={false}', async () => {
+    const { optimization } = createRuntime((entry) => ({ entry }))
+
+    const view = await renderComponent(
+      <OptimizedEntry baselineEntry={baseline} as={false}>
+        {(_resolved, context) => <article {...context.trackingAttributes}>content</article>}
+      </OptimizedEntry>,
+      optimization,
+    )
+    const { firstElementChild: root } = view.container
+
+    expect(view.container.childElementCount).toBe(1)
+    expect(root?.tagName).toBe('ARTICLE')
+    expect(root?.getAttribute('data-ctfl-entry-id')).toBeTruthy()
+    await view.unmount()
+  })
+
+  it('withholds the baseline until the reveal timeout when rendering without a wrapper', async () => {
+    rs.useFakeTimers()
+    const { optimization } = createRuntime((entry, selectedOptimizations) => {
+      if (!selectedOptimizations?.length) return { entry }
+      return { entry: variantA, selectedOptimization: selectedOptimizations[0] }
+    })
+
+    const view = await renderComponent(
+      <OptimizedEntry baselineEntry={optimizedBaseline} as={false}>
+        {(resolved) => <span>{readTitle(resolved)}</span>}
+      </OptimizedEntry>,
+      optimization,
+    )
+
+    expect(view.container.childElementCount).toBe(0)
+
+    await act(async () => {
+      await rs.advanceTimersByTimeAsync(5000)
+    })
+
+    expect(view.container.textContent).toContain('6KfLDCdA75BGwr5HfSeXac')
+    expect(view.container.querySelector('[data-ctfl-loading-layout-target]')).toBeNull()
+
+    await view.unmount()
+    rs.useRealTimers()
+  })
+
+  it('renders only the loading fallback before the timeout when rendering without a wrapper', async () => {
+    rs.useFakeTimers()
+    const { optimization } = createRuntime((entry) => ({ entry }))
+
+    const view = await renderComponent(
+      <OptimizedEntry
+        baselineEntry={optimizedBaseline}
+        as={false}
+        loadingFallback={() => <span>loading</span>}
+      >
+        {(resolved) => <span>{readTitle(resolved)}</span>}
+      </OptimizedEntry>,
+      optimization,
+    )
+
+    expect(view.container.textContent).toBe('loading')
+
+    await act(async () => {
+      await rs.advanceTimersByTimeAsync(5000)
+    })
+
+    expect(view.container.textContent).toContain('6KfLDCdA75BGwr5HfSeXac')
+    expect(view.container.textContent).not.toContain('loading')
+
+    await view.unmount()
+    rs.useRealTimers()
+  })
+
+  it('leaves trackingAttributes empty when a wrapper carries the attributes', async () => {
+    const { optimization } = createRuntime((entry) => ({ entry }))
+    let seen: Record<string, unknown> | undefined = undefined
+
+    const view = await renderComponent(
+      <OptimizedEntry baselineEntry={baseline}>
+        {(_resolved, context) => {
+          seen = context.trackingAttributes
+          return 'content'
+        }}
+      </OptimizedEntry>,
+      optimization,
+    )
+
+    expect(seen).toEqual({})
+    await view.unmount()
+  })
+
+  it('supports any intrinsic element as the wrapper', async () => {
+    const { optimization } = createRuntime((entry) => ({ entry }))
+
+    const view = await renderComponent(
+      <OptimizedEntry baselineEntry={baseline} as="section">
+        section-wrapper
+      </OptimizedEntry>,
+      optimization,
+    )
+    const wrapper = getWrapper(view.container)
+    expect(wrapper.tagName).toBe('SECTION')
+    expect(wrapper.dataset.ctflEntryId).toBeDefined()
+    await view.unmount()
+  })
+
+  it('rejects void elements as the wrapper at the type level', () => {
+    const allowed: OptimizedEntryProps['as'] = 'section'
+    // @ts-expect-error -- void elements cannot host children.
+    const rejected: OptimizedEntryProps['as'] = 'img'
+
+    expect([allowed, rejected]).toHaveLength(2)
+  })
+
+  it('warns and falls back to div when an untyped caller passes a void element', async () => {
+    const { optimization } = createRuntime((entry) => ({ entry }))
+    const warn = rs.spyOn(logger, 'warn').mockImplementation(() => undefined)
+    // Simulates an untyped caller: the type guard deliberately accepts a void element name.
+    const isWrapperName = (
+      name: string,
+    ): name is Exclude<OptimizedEntryProps['as'], false | undefined> => !!name
+    const voidName = 'img'
+    if (!isWrapperName(voidName)) throw new Error('unreachable')
+
+    const view = await renderComponent(
+      <OptimizedEntry baselineEntry={baseline} as={voidName}>
+        void-wrapper
+      </OptimizedEntry>,
+      optimization,
+    )
+    const wrapper = getWrapper(view.container)
+    expect(wrapper.tagName).toBe('DIV')
+    expect(wrapper.textContent).toBe('void-wrapper')
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0]?.[1]).toContain('void element "img"')
+    await view.unmount()
+    warn.mockRestore()
+  })
+
+  it('omits display:contents when displayContents is false', async () => {
+    const { optimization } = createRuntime((entry) => ({ entry }))
+
+    const view = await renderComponent(
+      <OptimizedEntry baselineEntry={baseline} displayContents={false}>
+        boxed-wrapper
+      </OptimizedEntry>,
+      optimization,
+    )
+    const wrapper = getWrapper(view.container)
+    expect(wrapper.style.display).toBe('')
+    expect(wrapper.dataset.ctflEntryId).toBeDefined()
+    await view.unmount()
+  })
+
   it('retains loading layout-target behavior when display:contents visibility is unsupported', async () => {
     const { optimization } = createRuntime((entry, selectedOptimizations) => {
       if (!selectedOptimizations?.length) return { entry }
@@ -1003,6 +1157,60 @@ describe('OptimizedEntry', () => {
     expect(spanLoadingTarget.style.display).toBe('inline')
     await spanView.unmount()
   })
+
+  it.each([
+    ['section', 'DIV', 'block'],
+    ['li', 'DIV', 'block'],
+    ['p', 'SPAN', 'block'],
+    ['h2', 'SPAN', 'block'],
+    ['a', 'SPAN', 'inline'],
+  ] as const)(
+    'renders a neutral loading target inside %s that fits its content model',
+    async (as, tagName, display) => {
+      const { optimization } = createRuntime((entry, selectedOptimizations) => {
+        if (!selectedOptimizations?.length) return { entry }
+        return { entry: variantA, selectedOptimization: selectedOptimizations[0] }
+      })
+
+      const view = await renderComponent(
+        <OptimizedEntry baselineEntry={optimizedBaseline} as={as}>
+          {(resolved) => readTitle(resolved)}
+        </OptimizedEntry>,
+        optimization,
+      )
+      const target = getRequiredElement(view.container, '[data-ctfl-loading-layout-target]')
+      expect(getWrapper(view.container).tagName).toBe(as.toUpperCase())
+      expect(target.tagName).toBe(tagName)
+      expect(target.style.display).toBe(display)
+      expect(target.style.visibility).toBe('hidden')
+      expect(target.parentElement).toBe(getWrapper(view.container))
+      await view.unmount()
+    },
+  )
+
+  it.each(['ul', 'tr', 'select', 'svg'] as const)(
+    'uses the %s wrapper itself as the loading target without a nested element',
+    async (as) => {
+      const { optimization } = createRuntime((entry, selectedOptimizations) => {
+        if (!selectedOptimizations?.length) return { entry }
+        return { entry: variantA, selectedOptimization: selectedOptimizations[0] }
+      })
+
+      const view = await renderComponent(
+        <OptimizedEntry baselineEntry={optimizedBaseline} as={as}>
+          {(resolved) => readTitle(resolved)}
+        </OptimizedEntry>,
+        optimization,
+      )
+      const wrapper = view.container.firstElementChild
+      if (!(wrapper instanceof Element)) throw new TypeError('Expected a wrapper element')
+      expect(wrapper.tagName.toLowerCase()).toBe(as)
+      expect(wrapper.getAttribute('data-ctfl-loading-layout-target')).toBe('true')
+      expect(wrapper.getAttribute('style')).toContain('visibility: hidden')
+      expect(view.container.querySelectorAll('[data-ctfl-loading-layout-target]')).toHaveLength(1)
+      await view.unmount()
+    },
+  )
 
   it('renders visible resolved content during SSR when the runtime is ready', () => {
     const { optimization } = createRuntime((entry) => ({ entry }))

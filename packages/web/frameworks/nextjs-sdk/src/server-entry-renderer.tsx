@@ -3,7 +3,7 @@ import type {
   OptimizedEntryRenderContext,
 } from '@contentful/optimization-react-web'
 import type { ChainModifiers, EntrySkeletonType, LocaleCode } from 'contentful'
-import { createElement, type JSX, type ReactElement, type ReactNode } from 'react'
+import { createElement, Fragment, type JSX, type ReactElement, type ReactNode } from 'react'
 import {
   getServerTrackingAttributes,
   type ServerTrackingAttributeOptions,
@@ -33,9 +33,12 @@ type ServerEntryRendererOwnProps<
   M extends ChainModifiers,
   L extends LocaleCode,
 > = ServerTrackingAttributeOptions & {
-  readonly as?: TElement
+  /** Element to render. Pass `false` to render no wrapper and only the children. */
+  readonly as?: TElement | false
   readonly baselineEntry: ServerTrackingBaselineEntry<S, M, L>
   readonly children?: ReactNode
+  /** Accepted for parity with the client component; the server wrapper has no display styling. */
+  readonly displayContents?: boolean
   readonly resolvedData: ServerTrackingResolvedData<S, M, L>
 }
 
@@ -62,6 +65,7 @@ export function renderOptimizedEntryOnServer<
   baselineEntry,
   children,
   clickable,
+  displayContents: _displayContents,
   resolvedData,
   trackClicks,
   trackHovers,
@@ -80,11 +84,13 @@ export function renderOptimizedEntryOnServer<
     },
   )
 
-  return createElement(
-    Element,
-    { ...htmlProps, ...trackingAttributes },
-    resolvedData.isEmptyVariant === true ? null : children,
-  )
+  const content = resolvedData.isEmptyVariant === true ? null : children
+
+  if (Element === false) {
+    return createElement(Fragment, null, content)
+  }
+
+  return createElement(Element, { ...htmlProps, ...trackingAttributes }, content)
 }
 
 export function resolveOptimizedEntryChildren(
@@ -95,4 +101,18 @@ export function resolveOptimizedEntryChildren(
   if (context.resolvedData.isEmptyVariant === true) return null
 
   return typeof children === 'function' ? children(entry, context) : children
+}
+
+/**
+ * Attributes exposed on the render context. Only populated without a wrapper (`as: false`), where
+ * the caller spreads them onto its own element; with a wrapper they are already on the wrapper.
+ */
+export function getContextAttributes(
+  options: ServerTrackingAttributeOptions & { readonly as?: unknown },
+  baselineEntry: ServerTrackingBaselineEntry,
+  resolvedData: ServerTrackingResolvedData,
+): ServerTrackingAttributes {
+  return options.as === false
+    ? getServerTrackingAttributes(baselineEntry, resolvedData, options)
+    : {}
 }
