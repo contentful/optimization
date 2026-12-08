@@ -73,8 +73,8 @@ interface OptimizedEntrySharedProps<
   /**
    * Wrapper element used to mount tracking attributes. Accepts any intrinsic HTML or SVG element
    * name that can have children, such as `section` or `li`. Void elements such as `img` or `input`
-   * are rejected by the type. Choosing an element whose content model rejects the loading `div` or
-   * `span`, such as `ul` or `table`, is up to you.
+   * are rejected by the type. For hosts that reject the loading `div` or `span`, such as `ul`,
+   * `table`, or `select`, set `loadingAs`.
    * Pair semantic or structural elements such as `li`, `ul`, `nav`, table parts, or headings with
    * `displayContents={false}` so they keep their default display and semantics.
    * Defaults to `div`.
@@ -86,6 +86,13 @@ interface OptimizedEntrySharedProps<
    * variant renders nothing and is not tracked. `displayContents` and `testId` have no effect.
    */
   as?: OptimizedEntryWrapperElement | false
+  /**
+   * Element that hides the content while loading, the loading counterpart of `as`. When omitted,
+   * a `span` is used inside inline and phrasing-only wrappers and a `div` otherwise. Pass an
+   * element name that is valid inside `as`, such as `li` inside `ul`, or `false` to render no
+   * nested element and hide the wrapper itself.
+   */
+  loadingAs?: OptimizedEntryWrapperElement | false
   /**
    * Whether the wrapper is rendered with `display: contents` so it adds no layout box.
    * Set to `false` to leave the wrapper's display to your own styles, for example when the wrapper
@@ -463,6 +470,7 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
     liveUpdates,
     as: requestedWrapper = DEFAULT_WRAPPER_ELEMENT,
     displayContents = true,
+    loadingAs,
     testId,
     'data-testid': dataTestIdProp,
     loadingFallback,
@@ -490,7 +498,7 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
   const { currentAndAncestorBaselineIds, hasDuplicateBaselineAncestor } =
     useDuplicateBaselineGuard(baselineEntryId)
   const hasCustomLoadingFallback = loadingFallback !== undefined
-  const loadingTarget = as === undefined ? undefined : resolveLoadingLayoutTarget(as)
+  const loadingTarget = resolveLoadingLayoutTarget(as, loadingAs)
   const snapshot = useOptimizedEntrySnapshot({
     baselineEntry,
     clickable,

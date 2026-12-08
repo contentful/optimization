@@ -118,15 +118,19 @@ const resolveEntryDataFromElement = (element: Element): EntryData | undefined =>
   }
 }
 
+const isDataResolver = (data: unknown): data is () => unknown => typeof data === 'function'
+
 const resolveEntryData = (data: unknown, element: Element): EntryData | undefined => {
-  if (isEntryData(data)) return data
+  const resolved = isDataResolver(data) ? data() : data
+  if (isEntryData(resolved)) return resolved
   return resolveEntryDataFromElement(element)
 }
 
 /**
  * Resolve the wire-format payload used by tracked entry interactions.
  *
- * @param data - Optional explicit entry data supplied by manual tracking calls.
+ * @param data - Optional explicit entry data supplied by manual tracking calls, or a function
+ * returning it, which is called each time a payload is resolved.
  * @param element - Candidate DOM element for deriving entry data when explicit
  * data is absent.
  * @returns A normalized tracking payload or `undefined` when no valid entry

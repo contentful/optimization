@@ -573,6 +573,16 @@ default display and accessibility semantics:
 
 Keep the default for plain `div` or `span` wrappers.
 
+While loading, content is hidden inside a `span` or `div` chosen from the wrapper. For wrappers that
+reject both, such as `ul`, `table`, or `select`, set `loadingAs` to a valid child element, or pass
+`loadingAs={false}` to hide the wrapper itself:
+
+```tsx
+<OptimizedEntry baselineEntry={entry} as="ul" loadingAs="li" displayContents={false}>
+  {(resolvedEntry) => <CardContent entry={resolvedEntry} />}
+</OptimizedEntry>
+```
+
 To stay in `OptimizedEntry` without a wrapper element, pass `as={false}` and spread the render
 context's `trackingAttributes` onto your own element. Without a wrapper there is nothing to hide
 while loading, so the baseline is withheld until the 5-second reveal timeout and only

@@ -378,6 +378,23 @@ describe('EntryInteractionRuntime', () => {
     expect(clickDetector.enableElement).toHaveBeenCalledWith(element, options)
   })
 
+  it('drops overrides for elements removed from the document, but keeps re-inserted ones', async () => {
+    const { clickDetector, runtime } = createRuntime({ clicks: false })
+    const removed = document.createElement('div')
+    const moved = document.createElement('div')
+    document.body.append(removed, moved)
+
+    runtime.tracking.enableElement('clicks', removed, {})
+    runtime.tracking.enableElement('clicks', moved, {})
+    removed.remove()
+    moved.remove()
+    document.body.append(moved)
+    await Promise.resolve()
+
+    expect(clickDetector.clearElement).toHaveBeenCalledTimes(1)
+    expect(clickDetector.clearElement).toHaveBeenCalledWith(removed)
+  })
+
   it('destroy stops trackers and clears entry observation state', () => {
     const { clickDetector, hoverDetector, runtime, viewDetector } = createRuntime()
     runtime.tracking.enable('clicks')

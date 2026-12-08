@@ -123,7 +123,7 @@ export function resolveLoadingLayoutTargetStyle(
  * Neutral element rendered inside the wrapper to reserve layout while loading.
  */
 export interface LoadingLayoutTarget {
-  readonly element: 'div' | 'span'
+  readonly element: WrapperElement
   readonly display: OptimizedEntryLoadingTargetDisplay
 }
 
@@ -172,11 +172,22 @@ const PHRASING_ONLY_BLOCK_HOSTS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * Pick the neutral loading layout target for a wrapper by its HTML content model: a `span` inside
- * inline and phrasing-only hosts, otherwise a `div`. Hosts that accept neither, such as `ul`,
- * `table`, or `select`, are the consumer's responsibility.
+ * Pick the element that hides loading content, or `undefined` when the wrapper itself is hidden.
+ *
+ * @remarks
+ * `loadingAs` picks it explicitly, and `false` hides the wrapper itself. Otherwise the choice
+ * follows the wrapper's HTML content model: a `span` inside inline and phrasing-only hosts,
+ * otherwise a `div`. Hosts that accept neither, such as `ul`, `table`, or `select`, need
+ * `loadingAs`.
  */
-export function resolveLoadingLayoutTarget(wrapper: WrapperElement): LoadingLayoutTarget {
+export function resolveLoadingLayoutTarget(
+  wrapper: WrapperElement | undefined,
+  loadingAs?: WrapperElement | false,
+): LoadingLayoutTarget | undefined {
+  if (wrapper === undefined || loadingAs === false) return undefined
+  if (loadingAs !== undefined) {
+    return { element: loadingAs, display: INLINE_HOSTS.has(loadingAs) ? 'inline' : 'block' }
+  }
   if (INLINE_HOSTS.has(wrapper)) return { element: 'span', display: 'inline' }
   if (PHRASING_ONLY_BLOCK_HOSTS.has(wrapper)) return { element: 'span', display: 'block' }
 

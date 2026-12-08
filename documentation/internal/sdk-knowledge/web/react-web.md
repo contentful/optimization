@@ -181,7 +181,7 @@ source: core-sdk#runtime/SnapshotRuntime.ts#SnapshotRuntime; core-sdk#runtime/Sn
   name (default `'div'`; void elements are rejected by the type only); `displayContents={false}` omits the `display: contents` style (default
   `true`; recommended with semantic or structural `as` such as `li`, `ul`, `nav`, table parts, headings). The loading layout target is a neutral element chosen by `as`'s content model (`span` for
   inline and phrasing-only hosts, `div` otherwise, so hosts that reject both, such as lists and
-  tables, are the consumer's responsibility). Plain-node children still emit tracking attributes.
+  tables, need `loadingAs`: an element name overrides the choice, `false` hides the wrapper itself). Plain-node children still emit tracking attributes.
   `as={false}` renders no wrapper: the render context's `trackingAttributes` carries the host
   attributes (empty when a wrapper is present or unresolved), a baseline that would be hidden is
   withheld until the reveal timeout (`loadingFallback` renders before then), and an empty variant

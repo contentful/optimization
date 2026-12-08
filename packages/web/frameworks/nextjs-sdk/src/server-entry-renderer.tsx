@@ -39,6 +39,8 @@ type ServerEntryRendererOwnProps<
   readonly children?: ReactNode
   /** Accepted for parity with the client component; the server wrapper has no display styling. */
   readonly displayContents?: boolean
+  /** Accepted for parity with the client component; the server renders no loading element. */
+  readonly loadingAs?: keyof JSX.IntrinsicElements | false
   readonly resolvedData: ServerTrackingResolvedData<S, M, L>
 }
 
@@ -66,6 +68,7 @@ export function renderOptimizedEntryOnServer<
   children,
   clickable,
   displayContents: _displayContents,
+  loadingAs: _loadingAs,
   resolvedData,
   trackClicks,
   trackHovers,

@@ -663,8 +663,9 @@ Two more facts hold everywhere:
     `'li'`, `'ul'`, `'nav'`, table parts, or headings, also pass `displayContents={false}` so the
     element keeps its default display. Keep the default for plain `div` or `span` wrappers.
   - While loading, the SDK renders a neutral `div` or `span` inside the wrapper to reserve layout,
-    chosen by the wrapper's content model. Wrappers that cannot contain either, such as `'ul'`,
-    `'table'`, or `'select'`, are your responsibility; wrap them in a valid parent instead.
+    chosen by the wrapper's content model. For wrappers that cannot contain either, such as `'ul'`,
+    `'table'`, or `'select'`, set `loadingAs` to a valid child element (for example
+    `as="ul" loadingAs="li"`), or pass `loadingAs={false}` to hide the wrapper itself instead.
   - **Pass `as={false}` when no wrapper element is appropriate.** The render prop's context then
     includes `trackingAttributes`; spread them onto the element you render. There is no element to
     hide while loading, so the baseline is withheld until the 5-second reveal timeout and only

@@ -1101,19 +1101,21 @@ describe('OptimizedEntry', () => {
   })
 
   it.each([
-    ['section', 'DIV', 'block'],
-    ['p', 'SPAN', 'block'],
-    ['a', 'SPAN', 'inline'],
+    ['section', undefined, 'DIV', 'block'],
+    ['p', undefined, 'SPAN', 'block'],
+    ['a', undefined, 'SPAN', 'inline'],
+    ['ul', 'li', 'LI', 'block'],
+    ['div', 'em', 'EM', 'inline'],
   ] as const)(
-    'renders a neutral loading target inside %s that fits its content model',
-    async (as, tagName, display) => {
+    'renders a loading target inside %s (loadingAs %s) that fits its content model',
+    async (as, loadingAs, tagName, display) => {
       const { optimization } = createRuntime((entry, selectedOptimizations) => {
         if (!selectedOptimizations?.length) return { entry }
         return { entry: variantA, selectedOptimization: selectedOptimizations[0] }
       })
 
       const view = await renderComponent(
-        <OptimizedEntry baselineEntry={optimizedBaseline} as={as}>
+        <OptimizedEntry baselineEntry={optimizedBaseline} as={as} loadingAs={loadingAs}>
           {(resolved) => readTitle(resolved)}
         </OptimizedEntry>,
         optimization,
@@ -1127,6 +1129,26 @@ describe('OptimizedEntry', () => {
       await view.unmount()
     },
   )
+
+  it('hides the wrapper itself while loading when loadingAs is false', async () => {
+    const { optimization } = createRuntime((entry, selectedOptimizations) => {
+      if (!selectedOptimizations?.length) return { entry }
+      return { entry: variantA, selectedOptimization: selectedOptimizations[0] }
+    })
+
+    const view = await renderComponent(
+      <OptimizedEntry baselineEntry={optimizedBaseline} as="tbody" loadingAs={false}>
+        {(resolved) => readTitle(resolved)}
+      </OptimizedEntry>,
+      optimization,
+    )
+    const wrapper = getRequiredElement(view.container, '[data-ctfl-loading-layout-target]')
+
+    expect(wrapper).toBe(getWrapper(view.container))
+    expect(wrapper.tagName).toBe('TBODY')
+    expect(wrapper.style.visibility).toBe('hidden')
+    await view.unmount()
+  })
 
   it('renders visible resolved content during SSR when the runtime is ready', () => {
     const { optimization } = createRuntime((entry) => ({ entry }))

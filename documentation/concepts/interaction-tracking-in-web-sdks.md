@@ -241,7 +241,9 @@ For each element, the runtime resolves tracking in this order:
 3. Global automatic tracking state and the element registry.
 
 `reset()` stops interaction trackers but keeps manual element overrides, so registered elements
-resume when interactions are enabled again, as attribute-discovered elements do. `destroy()` clears
+resume when interactions are enabled again, as attribute-discovered elements do. Overrides for
+elements removed from the document are dropped automatically. A `data` option may be a function;
+it is called each time an event payload is built, so it can return current values. `destroy()` clears
 the overrides and also disconnects DOM observers and browser lifecycle listeners. Delayed view and hover callbacks from
 stopped tracking cannot emit into a replacement tracking lifecycle.
 
