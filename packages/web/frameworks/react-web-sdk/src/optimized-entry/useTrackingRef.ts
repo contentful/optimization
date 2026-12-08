@@ -1,5 +1,4 @@
 import { useMemo, type RefCallback } from 'react'
-import type { OptimizationSdk } from '../context/OptimizationContext'
 import { useOptimizationContext } from '../hooks/useOptimization'
 
 /**
@@ -9,18 +8,28 @@ import { useOptimizationContext } from '../hooks/useOptimization'
  */
 export type OptimizedEntryTrackingRef = RefCallback<Element>
 
-export interface TrackingRefParams {
+/** Snapshot fields needed to describe the tracked entry. */
+interface TrackedEntrySnapshot {
+  readonly metadata: {
+    readonly entryId: string
+    readonly optimizationContextId: string | undefined
+  }
+  readonly selectedOptimization:
+    | {
+        readonly experienceId?: string
+        readonly sticky?: boolean
+        readonly variantIndex?: number
+      }
+    | undefined
+}
+
+interface TrackingRefParams {
   readonly clickable: boolean | undefined
-  readonly entryId: string
   readonly isEnabled: boolean
-  readonly optimizationContextId: string | undefined
-  readonly optimizationId: string | undefined
-  readonly sdk: OptimizationSdk | undefined
-  readonly sticky: boolean | undefined
+  readonly snapshot: TrackedEntrySnapshot
   readonly trackClicks: boolean | undefined
   readonly trackHovers: boolean | undefined
   readonly trackViews: boolean | undefined
-  readonly variantIndex: number | undefined
 }
 
 const NOOP_TRACKING_REF: OptimizedEntryTrackingRef = () => undefined
@@ -39,17 +48,19 @@ const NOOP_TRACKING_REF: OptimizedEntryTrackingRef = () => undefined
  */
 export function useTrackingRef({
   clickable,
-  entryId,
   isEnabled,
-  optimizationContextId,
-  optimizationId,
-  sdk,
-  sticky,
+  snapshot: { metadata, selectedOptimization },
   trackClicks,
   trackHovers,
   trackViews,
-  variantIndex,
 }: TrackingRefParams): OptimizedEntryTrackingRef {
+  const { sdk } = useOptimizationContext()
+  const { entryId, optimizationContextId } = metadata
+  const optimizationId = selectedOptimization?.experienceId
+  const sticky = selectedOptimization?.sticky
+  // Matches the `data-ctfl-variant-index` attribute, which defaults to the baseline index.
+  const variantIndex = selectedOptimization?.variantIndex ?? 0
+
   return useMemo(() => {
     if (!isEnabled || sdk === undefined) return NOOP_TRACKING_REF
 
@@ -91,51 +102,4 @@ export function useTrackingRef({
     trackViews,
     variantIndex,
   ])
-}
-
-/** Snapshot fields needed to describe the tracked entry. */
-interface TrackedEntrySnapshot {
-  readonly metadata: {
-    readonly entryId: string
-    readonly optimizationContextId: string | undefined
-  }
-  readonly selectedOptimization:
-    | {
-        readonly experienceId?: string
-        readonly sticky?: boolean
-        readonly variantIndex?: number
-      }
-    | undefined
-}
-
-interface SnapshotTrackingRefParams {
-  readonly clickable: boolean | undefined
-  readonly isEnabled: boolean
-  readonly snapshot: TrackedEntrySnapshot
-  readonly trackClicks: boolean | undefined
-  readonly trackHovers: boolean | undefined
-  readonly trackViews: boolean | undefined
-}
-
-/**
- * Build the tracking ref for an optimized-entry snapshot using the SDK from context.
- *
- * @internal
- */
-export function useSnapshotTrackingRef({
-  snapshot: { metadata, selectedOptimization },
-  ...options
-}: SnapshotTrackingRefParams): OptimizedEntryTrackingRef {
-  const { sdk } = useOptimizationContext()
-
-  return useTrackingRef({
-    ...options,
-    entryId: metadata.entryId,
-    optimizationContextId: metadata.optimizationContextId,
-    optimizationId: selectedOptimization?.experienceId,
-    sdk,
-    sticky: selectedOptimization?.sticky,
-    // Matches the `data-ctfl-variant-index` attribute, which defaults to the baseline index.
-    variantIndex: selectedOptimization?.variantIndex ?? 0,
-  })
 }

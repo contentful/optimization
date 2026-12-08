@@ -22,20 +22,20 @@ import { useBeforeInitialPageReady } from '../context/BeforeInitialPageContext'
 import { useOptimizationHydrationMode } from '../context/OptimizationHydrationContext'
 import { useLiveUpdates } from '../hooks/useLiveUpdates'
 import { useOptimizationContext } from '../hooks/useOptimization'
-import { useSnapshotTrackingRef, type OptimizedEntryTrackingRef } from './useTrackingRef'
+import { useTrackingRef, type OptimizedEntryTrackingRef } from './useTrackingRef'
 
 interface UseOptimizedEntrySharedParams {
   /** Per-entry live-update override. */
   liveUpdates?: boolean
   /** Callback invoked when SDK-managed entry fetching fails. */
   onEntryError?: (error: Error) => void
-  /** Marks the element that receives `trackingAttributes` as a click target. */
+  /** Marks the tracked element as a click target. */
   clickable?: boolean
-  /** Per-entry click tracking override applied through `trackingAttributes`. */
+  /** Per-entry click tracking override. */
   trackClicks?: boolean
-  /** Per-entry hover tracking override applied through `trackingAttributes`. */
+  /** Per-entry hover tracking override. */
   trackHovers?: boolean
-  /** Per-entry view tracking override applied through `trackingAttributes`. */
+  /** Per-entry view tracking override. */
   trackViews?: boolean
 }
 
@@ -106,34 +106,18 @@ export interface UseOptimizedEntryResult<TEntry extends Entry | undefined = Entr
   isPresentationReady: boolean
   /** Whether the current entry has been resolved and metadata can be consumed. */
   isResolved: boolean
-  /**
-   * Whether the resolved variant deliberately renders no visible content.
-   *
-   * @remarks
-   * Render nothing for the entry when this is `true`. Tracking attributes are still provided so an
-   * element you keep in the DOM remains the tracking target.
-   */
+  /** Whether the resolved variant deliberately renders no visible content. */
   isEmptyVariant: boolean
   /**
-   * `data-ctfl-*` attributes to spread onto the element that should be tracked.
-   *
-   * @remarks
-   * Empty until the entry is resolved, matching the attributes `OptimizedEntry` applies to its
-   * wrapper. Spread them onto a DOM element, or onto a component that forwards `data-*` props to
-   * one. Unlike `OptimizedEntry`, the hook does not block a nested entry that shares a baseline
-   * entry ID; each element carrying the attributes is tracked as a separate target.
+   * `data-ctfl-*` attributes to spread onto the element that should be tracked. Empty until the
+   * entry is resolved. Unlike `OptimizedEntry`, the hook does not block nested duplicates.
    */
   trackingAttributes: OptimizedEntryTrackingAttributes
   /**
-   * Callback ref that tracks the element it is attached to without any `data-ctfl-*` attributes.
-   *
-   * @remarks
-   * Attach it to the element that should be tracked, such as `<article ref={trackingRef}>`, or to
-   * a component that forwards `ref` to one. It registers the element through the Web SDK's manual
-   * `tracking.enableElement` API once the entry is resolved and removes the registration on
-   * unmount or when the entry changes. Manual tracking is independent of automatic tracking
-   * settings, so views, clicks, and hovers are each tracked unless `trackViews`, `trackClicks`, or
-   * `trackHovers` is `false`. Use either this or `trackingAttributes` for an element, not both.
+   * Callback ref that tracks its element through the manual `tracking.enableElement` API instead
+   * of `data-ctfl-*` attributes. Independent of automatic tracking settings: views, clicks, and
+   * hovers are tracked unless `trackViews`, `trackClicks`, or `trackHovers` is `false`. Use this or
+   * `trackingAttributes` for an element, not both.
    */
   trackingRef: OptimizedEntryTrackingRef
   /** Baseline, resolved-entry, and optimization metadata for render surfaces. */
@@ -394,7 +378,7 @@ export function useOptimizedEntry(params: UseOptimizedEntryParams): UseOptimized
   })
   const hasEntry = managedEntry.entry !== undefined
   const isPresentationReady = hasEntry && snapshot.isPresentationReady
-  const trackingRef = useSnapshotTrackingRef({
+  const trackingRef = useTrackingRef({
     clickable: params.clickable,
     isEnabled: hasEntry && snapshot.isResolved,
     snapshot,

@@ -15,7 +15,6 @@ import {
   DEFAULT_WRAPPER_ELEMENT,
   OptimizedEntryNestingContext,
   useDuplicateBaselineGuard,
-  useSafeWrapperElement,
 } from './optimizedEntryGuards'
 import {
   resolveChildren,
@@ -36,7 +35,7 @@ import {
   useOptimizedEntrySnapshot,
   type UseOptimizedEntryParams,
 } from './useOptimizedEntry'
-import { useSnapshotTrackingRef } from './useTrackingRef'
+import { useTrackingRef } from './useTrackingRef'
 
 export type OptimizedEntryLoadingFallback = LoadingFallback
 export type OptimizedEntryErrorFallback = ErrorFallback
@@ -74,7 +73,8 @@ interface OptimizedEntrySharedProps<
   /**
    * Wrapper element used to mount tracking attributes. Accepts any intrinsic HTML or SVG element
    * name that can have children, such as `section` or `li`. Void elements such as `img` or `input`
-   * are rejected by the type. If one is passed anyway, the component warns and renders a `div`.
+   * are rejected by the type. Choosing an element whose content model rejects the loading `div` or
+   * `span`, such as `ul` or `table`, is up to you.
    * Pair semantic or structural elements such as `li`, `ul`, `nav`, table parts, or headings with
    * `displayContents={false}` so they keep their default display and semantics.
    * Defaults to `div`.
@@ -475,10 +475,7 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
     trackViews,
     ...entryProps
   } = toImplementationProps(props)
-  const safeWrapper = useSafeWrapperElement(
-    requestedWrapper === false ? DEFAULT_WRAPPER_ELEMENT : requestedWrapper,
-  )
-  const as = requestedWrapper === false ? undefined : safeWrapper
+  const as = requestedWrapper === false ? undefined : requestedWrapper
   const sdk = useOptimization()
   const { entryId, managedEntryParams } = resolveEntrySource(entryProps, liveUpdates, onEntryError)
   const managedEntry = useManagedBaselineEntry(managedEntryParams)
@@ -506,7 +503,7 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
   })
   const { metadata } = snapshot
   // Without a wrapper the consumer's element is the tracking target; with one, the wrapper is.
-  const trackingRef = useSnapshotTrackingRef({
+  const trackingRef = useTrackingRef({
     clickable,
     isEnabled:
       as === undefined && shouldNotifyEntryResolved(managedEntry.entry, false, snapshot.isResolved),

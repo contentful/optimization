@@ -42,21 +42,6 @@ describe('trackingRef', () => {
     await view.unmount()
   })
 
-  it('skips only the interactions explicitly set to false', async () => {
-    const { enableElement, optimization } = setup()
-
-    const view = await renderComponent(
-      <OptimizedEntry baselineEntry={baseline} as={false} trackHovers={false} trackViews={false}>
-        {(_resolved, { trackingRef }) => <article ref={trackingRef}>content</article>}
-      </OptimizedEntry>,
-      optimization,
-    )
-
-    expect(enableElement.mock.calls.map(([interaction]) => interaction)).toEqual(['clicks'])
-
-    await view.unmount()
-  })
-
   it('clears the registration when the element unmounts', async () => {
     const { clearElement, optimization } = setup()
 
@@ -111,14 +96,19 @@ describe('trackingRef', () => {
 
   it('does nothing when a wrapper carries the tracking attributes', async () => {
     const { enableElement, optimization } = setup()
+    let attributes: object | undefined = undefined
 
     const view = await renderComponent(
       <OptimizedEntry baselineEntry={baseline}>
-        {(_resolved, { trackingRef }) => <article ref={trackingRef}>content</article>}
+        {(_resolved, { trackingAttributes, trackingRef }) => {
+          attributes = trackingAttributes
+          return <article ref={trackingRef}>content</article>
+        }}
       </OptimizedEntry>,
       optimization,
     )
 
+    expect(attributes).toEqual({})
     expect(enableElement).not.toHaveBeenCalled()
 
     await view.unmount()

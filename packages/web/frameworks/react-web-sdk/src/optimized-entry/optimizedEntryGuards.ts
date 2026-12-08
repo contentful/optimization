@@ -2,7 +2,6 @@ import { resolveOptimizedEntryNestingState } from '@contentful/optimization-web/
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
 import { createScopedLogger } from '../logger'
 import type { WrapperElement } from './optimizedEntryUtils'
-import { isVoidWrapperElement } from './optimizedEntryUtils'
 
 const logger = createScopedLogger('React:OptimizedEntry')
 
@@ -10,28 +9,6 @@ const logger = createScopedLogger('React:OptimizedEntry')
 export const OptimizedEntryNestingContext = createContext<ReadonlySet<string> | null>(null)
 
 export const DEFAULT_WRAPPER_ELEMENT: WrapperElement = 'div'
-
-/**
- * Fall back to `div` when an untyped caller passes a void element, which React cannot render with
- * children. This warns in every environment so the misuse is visible if it reaches production.
- */
-export function useSafeWrapperElement(requested: WrapperElement): WrapperElement {
-  const isVoid = isVoidWrapperElement(requested)
-  const warnedWrapper = useRef<string | undefined>(undefined)
-
-  useEffect(() => {
-    if (!isVoid || warnedWrapper.current === requested) {
-      return
-    }
-
-    logger.warn(
-      `[OptimizedEntry] The "as" prop cannot be the void element "${requested}" because void elements cannot have children. Falling back to "${DEFAULT_WRAPPER_ELEMENT}".`,
-    )
-    warnedWrapper.current = requested
-  }, [isVoid, requested])
-
-  return isVoid ? DEFAULT_WRAPPER_ELEMENT : requested
-}
 
 export function useDuplicateBaselineGuard(baselineEntryId: string): {
   currentAndAncestorBaselineIds: ReadonlySet<string>

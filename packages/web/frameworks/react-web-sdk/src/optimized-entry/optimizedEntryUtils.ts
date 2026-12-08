@@ -13,25 +13,22 @@ export type ErrorFallback = ReactNode | ((error: Error) => ReactNode)
 /**
  * HTML void elements. They cannot have children, so they cannot host optimized entry content.
  */
-const VOID_ELEMENTS = [
-  'area',
-  'base',
-  'br',
-  'col',
-  'embed',
-  'hr',
-  'img',
-  'input',
-  'keygen',
-  'link',
-  'meta',
-  'param',
-  'source',
-  'track',
-  'wbr',
-] as const
-type VoidElement = (typeof VOID_ELEMENTS)[number]
-const VOID_ELEMENT_NAMES: ReadonlySet<string> = new Set(VOID_ELEMENTS)
+type VoidElement =
+  | 'area'
+  | 'base'
+  | 'br'
+  | 'col'
+  | 'embed'
+  | 'hr'
+  | 'img'
+  | 'input'
+  | 'keygen'
+  | 'link'
+  | 'meta'
+  | 'param'
+  | 'source'
+  | 'track'
+  | 'wbr'
 export type WrapperElement = Exclude<keyof JSX.IntrinsicElements, VoidElement>
 export interface OptimizedEntryRenderContext<
   S extends EntrySkeletonType = EntrySkeletonType,
@@ -123,16 +120,6 @@ export function resolveLoadingLayoutTargetStyle(
 }
 
 /**
- * Report whether a wrapper element name is a void element that cannot have children.
- *
- * @remarks
- * The `WrapperElement` type already excludes void elements; this guards untyped callers and casts.
- */
-export function isVoidWrapperElement(element: string): boolean {
-  return VOID_ELEMENT_NAMES.has(element)
-}
-
-/**
  * Neutral element rendered inside the wrapper to reserve layout while loading.
  */
 export interface LoadingLayoutTarget {
@@ -184,44 +171,14 @@ const PHRASING_ONLY_BLOCK_HOSTS: ReadonlySet<string> = new Set([
   'summary',
 ])
 
-/** Block-level hosts that allow flow content, so they take a `div`. */
-const FLOW_HOSTS: ReadonlySet<string> = new Set([
-  'address',
-  'article',
-  'aside',
-  'blockquote',
-  'caption',
-  'dd',
-  'details',
-  'dialog',
-  'div',
-  'fieldset',
-  'figcaption',
-  'figure',
-  'footer',
-  'form',
-  'header',
-  'li',
-  'main',
-  'nav',
-  'section',
-  'td',
-  'th',
-])
-
 /**
- * Pick the neutral loading layout target for a wrapper by its HTML content model.
- *
- * @returns `undefined` when no nested element is valid inside the wrapper, such as list, table,
- * select, SVG, or any element not known to accept `div` or `span` children. The wrapper itself
- * then acts as the loading layout target.
+ * Pick the neutral loading layout target for a wrapper by its HTML content model: a `span` inside
+ * inline and phrasing-only hosts, otherwise a `div`. Hosts that accept neither, such as `ul`,
+ * `table`, or `select`, are the consumer's responsibility.
  */
-export function resolveLoadingLayoutTarget(
-  wrapper: WrapperElement,
-): LoadingLayoutTarget | undefined {
+export function resolveLoadingLayoutTarget(wrapper: WrapperElement): LoadingLayoutTarget {
   if (INLINE_HOSTS.has(wrapper)) return { element: 'span', display: 'inline' }
   if (PHRASING_ONLY_BLOCK_HOSTS.has(wrapper)) return { element: 'span', display: 'block' }
-  if (FLOW_HOSTS.has(wrapper)) return { element: 'div', display: 'block' }
 
-  return undefined
+  return { element: 'div', display: 'block' }
 }
