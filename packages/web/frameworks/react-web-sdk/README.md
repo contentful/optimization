@@ -608,7 +608,28 @@ function Card({ baselineEntry }) {
 }
 ```
 
-Use `sdk.tracking.enableElement(...)` from `useOptimization()` for manual element overrides.
+To track your own element without `data-*` attributes, attach `trackingRef` instead. It is returned
+by `useOptimizedEntry` and is also in the `OptimizedEntry` render context when `as={false}`. The ref
+registers views, clicks, and hovers through `tracking.enableElement(...)` and clears them on unmount.
+Manual registration is independent of automatic tracking settings, so each interaction is tracked
+unless you set its `trackViews`, `trackClicks`, or `trackHovers` option to `false`. Pass `clickable`
+to count clicks on a non-semantic element. The ref does nothing until the entry resolves.
+
+```tsx
+function Card({ baselineEntry }) {
+  const { entry, isEmptyVariant, trackingRef } = useOptimizedEntry({ baselineEntry })
+
+  if (isEmptyVariant) return null
+  return (
+    <article ref={trackingRef}>
+      <CardContent entry={entry} />
+    </article>
+  )
+}
+```
+
+`trackingRef` is a no-op during server rendering. Use `sdk.tracking.enableElement(...)` from
+`useOptimization()` for other manual element overrides.
 
 ### Router page events
 

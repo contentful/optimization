@@ -6,6 +6,7 @@ import type {
 import type { ChainModifiers, EntrySkeletonType, LocaleCode } from 'contentful'
 import type { CSSProperties, JSX, ReactNode } from 'react'
 import type { OptimizationSdk } from '../context/OptimizationContext'
+import type { OptimizedEntryTrackingRef } from './useTrackingRef'
 
 export type LoadingFallback = ReactNode | (() => ReactNode)
 export type ErrorFallback = ReactNode | ((error: Error) => ReactNode)
@@ -47,6 +48,18 @@ export interface OptimizedEntryRenderContext<
    * entry twice. Also empty while the entry is unresolved.
    */
   readonly trackingAttributes: OptimizedEntryTrackingAttributes
+  /**
+   * Callback ref that tracks the element it is attached to without any `data-ctfl-*` attributes.
+   *
+   * @remarks
+   * Attach it to the element that should be tracked, such as `<article ref={trackingRef}>`. It
+   * registers the element through the Web SDK's manual `tracking.enableElement` API and is
+   * independent of automatic tracking settings: views, clicks, and hovers are tracked unless
+   * `trackViews`, `trackClicks`, or `trackHovers` is `false`. Like `trackingAttributes`, it only
+   * takes effect when the component renders without a wrapper (`as={false}`) and the entry is
+   * resolved; otherwise it does nothing, so the entry is never tracked twice.
+   */
+  readonly trackingRef: OptimizedEntryTrackingRef
 }
 export type RenderProp<
   S extends EntrySkeletonType = EntrySkeletonType,

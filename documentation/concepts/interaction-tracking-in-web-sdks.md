@@ -229,14 +229,20 @@ The same runtime can be controlled after initialization:
 | `tracking.disableElement(interaction, element)`          | Force-disables one element.                                                                        |
 | `tracking.clearElement(interaction, element)`            | Removes the manual override so the element falls back to attribute overrides or automatic state.   |
 
+Manual registration is independent of automatic tracking settings. For click tracking,
+`enableElement('clicks', element, { clickable: true })` marks a non-semantic element as clickable,
+equivalent to `data-ctfl-clickable="true"`. Use `clearElement(...)` to remove a registration when the
+element unmounts; `disableElement(...)` keeps the element registered with an override of `false`.
+
 For each element, the runtime resolves tracking in this order:
 
 1. Manual API override from `enableElement(...)` or `disableElement(...)`.
 2. Per-element `data-ctfl-track-*` override.
 3. Global automatic tracking state and the element registry.
 
-`reset()` stops interaction trackers and clears manual element overrides. `destroy()` also
-disconnects DOM observers and browser lifecycle listeners. Delayed view and hover callbacks from
+`reset()` stops interaction trackers but keeps manual element overrides, so registered elements
+resume when interactions are enabled again, as attribute-discovered elements do. `destroy()` clears
+the overrides and also disconnects DOM observers and browser lifecycle listeners. Delayed view and hover callbacks from
 stopped tracking cannot emit into a replacement tracking lifecycle.
 
 ## DOM discovery

@@ -22,6 +22,7 @@ import { useBeforeInitialPageReady } from '../context/BeforeInitialPageContext'
 import { useOptimizationHydrationMode } from '../context/OptimizationHydrationContext'
 import { useLiveUpdates } from '../hooks/useLiveUpdates'
 import { useOptimizationContext } from '../hooks/useOptimization'
+import { useSnapshotTrackingRef, type OptimizedEntryTrackingRef } from './useTrackingRef'
 
 interface UseOptimizedEntrySharedParams {
   /** Per-entry live-update override. */
@@ -123,6 +124,18 @@ export interface UseOptimizedEntryResult<TEntry extends Entry | undefined = Entr
    * entry ID; each element carrying the attributes is tracked as a separate target.
    */
   trackingAttributes: OptimizedEntryTrackingAttributes
+  /**
+   * Callback ref that tracks the element it is attached to without any `data-ctfl-*` attributes.
+   *
+   * @remarks
+   * Attach it to the element that should be tracked, such as `<article ref={trackingRef}>`, or to
+   * a component that forwards `ref` to one. It registers the element through the Web SDK's manual
+   * `tracking.enableElement` API once the entry is resolved and removes the registration on
+   * unmount or when the entry changes. Manual tracking is independent of automatic tracking
+   * settings, so views, clicks, and hovers are each tracked unless `trackViews`, `trackClicks`, or
+   * `trackHovers` is `false`. Use either this or `trackingAttributes` for an element, not both.
+   */
+  trackingRef: OptimizedEntryTrackingRef
   /** Baseline, resolved-entry, and optimization metadata for render surfaces. */
   metadata: OptimizedEntryMetadataFor<Exclude<TEntry, undefined>> | undefined
   /** Full resolved entry data returned by the SDK resolver. */
@@ -381,6 +394,14 @@ export function useOptimizedEntry(params: UseOptimizedEntryParams): UseOptimized
   })
   const hasEntry = managedEntry.entry !== undefined
   const isPresentationReady = hasEntry && snapshot.isPresentationReady
+  const trackingRef = useSnapshotTrackingRef({
+    clickable: params.clickable,
+    isEnabled: hasEntry && snapshot.isResolved,
+    snapshot,
+    trackClicks: params.trackClicks,
+    trackHovers: params.trackHovers,
+    trackViews: params.trackViews,
+  })
 
   return {
     canOptimize: snapshot.canOptimize,
@@ -396,6 +417,7 @@ export function useOptimizedEntry(params: UseOptimizedEntryParams): UseOptimized
     isResolved: hasEntry && snapshot.isResolved,
     isEmptyVariant: snapshot.isEmptyVariant,
     trackingAttributes: snapshot.hostAttributes,
+    trackingRef,
     metadata: hasEntry ? snapshot.metadata : undefined,
     resolvedData: snapshot.resolvedData,
     selectedOptimization: hasEntry ? snapshot.selectedOptimization : undefined,

@@ -36,6 +36,7 @@ import {
   useOptimizedEntrySnapshot,
   type UseOptimizedEntryParams,
 } from './useOptimizedEntry'
+import { useSnapshotTrackingRef } from './useTrackingRef'
 
 export type OptimizedEntryLoadingFallback = LoadingFallback
 export type OptimizedEntryErrorFallback = ErrorFallback
@@ -504,14 +505,25 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
     trackViews,
   })
   const { metadata } = snapshot
+  // Without a wrapper the consumer's element is the tracking target; with one, the wrapper is.
+  const trackingRef = useSnapshotTrackingRef({
+    clickable,
+    isEnabled:
+      as === undefined && shouldNotifyEntryResolved(managedEntry.entry, false, snapshot.isResolved),
+    snapshot,
+    trackClicks,
+    trackHovers,
+    trackViews,
+  })
   const renderContext = useMemo<OptimizedEntryRenderContext>(
     () => ({
       ...metadata,
       getMergeTagValue: (embeddedEntryNodeTarget, profile) =>
         sdk.getMergeTagValue(embeddedEntryNodeTarget, profile),
       trackingAttributes: as === undefined ? snapshot.hostAttributes : NO_TRACKING_ATTRIBUTES,
+      trackingRef,
     }),
-    [as, metadata, sdk, snapshot.hostAttributes],
+    [as, metadata, sdk, snapshot.hostAttributes, trackingRef],
   )
 
   useEffect(() => {

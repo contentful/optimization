@@ -188,7 +188,11 @@ source: core-sdk#runtime/SnapshotRuntime.ts#SnapshotRuntime; core-sdk#runtime/Sn
   attributes (empty when a wrapper is present or unresolved), a baseline that would be hidden is
   withheld until the reveal timeout (`loadingFallback` renders before then), and an empty variant
   renders nothing. `useOptimizedEntry` accepts `clickable`/`trackClicks`/`trackHovers`/`trackViews`
-  and returns `trackingAttributes` and `isEmptyVariant`.
+  and returns `trackingAttributes`, `isEmptyVariant`, and `trackingRef`. `trackingRef` (also in the
+  render context, a no-op unless `as={false}` and the entry is resolved) is a callback ref that calls
+  `tracking.enableElement` for views, clicks (with `clickable`), and hovers, defaulting each to on
+  unless its option is `false`, independent of automatic tracking settings, and calls
+  `tracking.clearElement` on detach. It is a no-op in the Next server renderer.
   source: react-web-sdk#optimized-entry/optimizedEntryUtils.ts#resolveLoadingLayoutTarget; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#WrapperElement; react-web-sdk#optimized-entry/optimizedEntryGuards.ts#useSafeWrapperElement; react-web-sdk#optimized-entry/OptimizedEntry.tsx#OptimizedEntry; web-sdk#presentation/OptimizedEntryController.ts#OPTIMIZED_ENTRY_HOST_DISPLAY
 
 ## Identifier ownership

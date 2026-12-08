@@ -360,18 +360,22 @@ describe('EntryInteractionRuntime', () => {
     expect(hoverDetector.start).toHaveBeenCalledTimes(1)
   })
 
-  it('reset stops all interaction trackers and clears element overrides', () => {
+  it('reset stops all interaction trackers and keeps element overrides for re-enable', () => {
     const { clickDetector, hoverDetector, runtime, viewDetector } = createRuntime({ clicks: false })
     const element = document.createElement('div')
+    const options = { data: { entryId: 'entry-reset' } }
 
-    runtime.tracking.enableElement('clicks', element, { data: { entryId: 'entry-reset' } })
+    runtime.tracking.enableElement('clicks', element, options)
+    clickDetector.enableElement.mockClear()
     runtime.reset()
-    runtime.tracking.clearElement('clicks', element)
 
     expect(clickDetector.stop).toHaveBeenCalledTimes(1)
     expect(hoverDetector.stop).toHaveBeenCalledTimes(1)
     expect(viewDetector.stop).toHaveBeenCalledTimes(1)
-    expect(clickDetector.clearElement).not.toHaveBeenCalled()
+
+    runtime.tracking.enable('clicks')
+
+    expect(clickDetector.enableElement).toHaveBeenCalledWith(element, options)
   })
 
   it('destroy stops trackers and clears entry observation state', () => {

@@ -672,6 +672,12 @@ Two more facts hold everywhere:
     `loadingFallback` renders before then. An empty variant renders nothing and is not tracked.
     `trackingAttributes` is empty when a wrapper is present, so it never double-tracks.
     `useOptimizedEntry` returns `trackingAttributes` and `isEmptyVariant` for analytics-only use.
+  - **Use `trackingRef` to avoid data attributes.** The render context (with `as={false}`) and
+    `useOptimizedEntry` both provide `trackingRef`; set it as the `ref` of the element you render.
+    It registers views, clicks, and hovers through `tracking.enableElement(...)` and clears them on
+    unmount. Each interaction is tracked unless its `trackViews`, `trackClicks`, or `trackHovers`
+    option is `false`, regardless of automatic tracking settings. Pass `clickable` for a
+    non-semantic element. It does nothing during server rendering.
   - `OptimizedEntry` also accepts plain node children when the markup does not need the resolved
     entry; the wrapper still resolves metadata and emits tracking attributes.
 

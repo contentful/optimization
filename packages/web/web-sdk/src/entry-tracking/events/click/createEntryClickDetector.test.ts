@@ -381,4 +381,45 @@ describe('EntryClickTracker', () => {
 
     cleanup()
   })
+
+  it('counts clicks on a manually registered non-semantic element only when clickable is set', () => {
+    const plain = document.createElement('div')
+    const clickable = document.createElement('div')
+    document.body.append(plain, clickable)
+
+    const { core, trackClick } = createCore()
+    const { cleanup, tracker } = createEntryTrackingHarness(createEntryClickDetector(core))
+
+    tracker.start()
+    tracker.enableElement(plain, { data: { entryId: 'plain-entry' } })
+    tracker.enableElement(clickable, { data: { entryId: 'clickable-entry' }, clickable: true })
+
+    plain.click()
+    expect(trackClick).not.toHaveBeenCalled()
+
+    clickable.click()
+    expect(trackClick).toHaveBeenCalledTimes(1)
+    expect(trackClick).toHaveBeenCalledWith(
+      expect.objectContaining({ componentId: 'clickable-entry' }),
+    )
+
+    cleanup()
+  })
+
+  it('stops counting non-semantic clicks after a clickable registration is cleared', () => {
+    const element = document.createElement('div')
+    document.body.append(element)
+
+    const { core, trackClick } = createCore()
+    const { cleanup, tracker } = createEntryTrackingHarness(createEntryClickDetector(core))
+
+    tracker.start()
+    tracker.enableElement(element, { data: { entryId: 'cleared-entry' }, clickable: true })
+    tracker.clearElement(element)
+    element.click()
+
+    expect(trackClick).not.toHaveBeenCalled()
+
+    cleanup()
+  })
 })

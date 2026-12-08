@@ -216,8 +216,9 @@ export class EntryInteractionRuntime {
   }
 
   public reset(): void {
+    // Element overrides are consumer registrations bound to an element's lifetime, like DOM
+    // attributes, so they survive a reset and resume when interactions are enabled again.
     this.stopAllEntryInteractions()
-    this.clearAllElementOverrides()
   }
 
   public destroy(): void {

@@ -103,16 +103,21 @@ export function resolveOptimizedEntryChildren(
   return typeof children === 'function' ? children(entry, context) : children
 }
 
+const NOOP_TRACKING_REF: OptimizedEntryRenderContext['trackingRef'] = () => undefined
+
 /**
- * Attributes exposed on the render context. Only populated without a wrapper (`as: false`), where
- * the caller spreads them onto its own element; with a wrapper they are already on the wrapper.
+ * Tracking fields exposed on the render context. Attributes are only populated without a wrapper
+ * (`as: false`), where the caller spreads them onto its own element; with a wrapper they are
+ * already on the wrapper. The ref does nothing on the server because refs do not run there.
  */
-export function getContextAttributes(
+export function getContextTracking(
   options: ServerTrackingAttributeOptions & { readonly as?: unknown },
   baselineEntry: ServerTrackingBaselineEntry,
   resolvedData: ServerTrackingResolvedData,
-): ServerTrackingAttributes {
-  return options.as === false
-    ? getServerTrackingAttributes(baselineEntry, resolvedData, options)
-    : {}
+): Pick<OptimizedEntryRenderContext, 'trackingAttributes' | 'trackingRef'> {
+  return {
+    trackingAttributes:
+      options.as === false ? getServerTrackingAttributes(baselineEntry, resolvedData, options) : {},
+    trackingRef: NOOP_TRACKING_REF,
+  }
 }

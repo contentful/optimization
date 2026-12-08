@@ -152,8 +152,8 @@
   "buildTools": {
     "bundleSize": {
       "gzipBudgets": {
-        "index.cjs": 7800,
-        "index.mjs": 6700,
+        "index.cjs": 8100,
+        "index.mjs": 7000,
         "router/next-app.cjs": 2000,
         "router/next-app.mjs": 2000,
         "router/next-pages.cjs": 1900,

@@ -10,6 +10,14 @@ export interface EntryClickInteractionElementOptions {
    * dataset attributes on the element.
    */
   readonly data?: unknown
+  /**
+   * Whether clicks inside this element count as clickable without a semantic clickable ancestor.
+   *
+   * @remarks
+   * Equivalent to `data-ctfl-clickable="true"` for elements registered through
+   * `tracking.enableElement('clicks', ...)`.
+   */
+  readonly clickable?: boolean
 }
 
 /**
