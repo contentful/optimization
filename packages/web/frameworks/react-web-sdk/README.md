@@ -641,8 +641,10 @@ function Card({ baselineEntry }) {
 `trackingRef` is a no-op during server rendering. Use `sdk.tracking.enableElement(...)` from
 `useOptimization()` for other manual element overrides.
 
-To build your own `OptimizedEntry`-style component, the package also exports
-`useOptimizedEntrySnapshot` for the controller-backed loading and reveal state,
+To build your own `OptimizedEntry`-style component, `useOptimizedEntry` also returns
+`loadingPresentation` (the SDK's loading and reveal decisions) and accepts `hasCustomLoadingFallback`
+and `targetDisplay` to shape it. The package also exports
+`useOptimizedEntrySnapshot` for the controller-backed state without managed fetching,
 `resolveChildren`, `resolveLoadingFallback`, and `resolveErrorFallback` for the render-prop and
 fallback handling, and `OPTIMIZED_ENTRY_HOST_DISPLAY` for the wrapper's `display: contents` value.
 The `OptimizedEntryTrackingRef`, `OptimizedEntryTrackingAttributes`, `OptimizedEntrySnapshot`, and

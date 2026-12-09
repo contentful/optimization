@@ -27,6 +27,16 @@ import { useTrackingRef, type OptimizedEntryTrackingRef } from './useTrackingRef
 interface UseOptimizedEntrySharedParams {
   /** Per-entry live-update override. */
   liveUpdates?: boolean
+  /**
+   * Set when you render your own loading fallback, so `loadingPresentation` accounts for it.
+   * Defaults to `false`.
+   */
+  hasCustomLoadingFallback?: boolean
+  /**
+   * Display of the element you render while loading. Used by `loadingPresentation` to decide how
+   * the loading layout target is shown.
+   */
+  targetDisplay?: 'block' | 'inline'
   /** Callback invoked when SDK-managed entry fetching fails. */
   onEntryError?: (error: Error) => void
   /** Marks the tracked element as a click target. */
@@ -108,6 +118,13 @@ export interface UseOptimizedEntryResult<TEntry extends Entry | undefined = Entr
   isResolved: boolean
   /** Whether the resolved variant deliberately renders no visible content. */
   isEmptyVariant: boolean
+  /**
+   * Loading and fallback rendering decisions: whether to show a loading fallback, whether the
+   * baseline may render while loading, and whether a hidden layout target applies. Use it when you
+   * render the entry without `OptimizedEntry`. Without a wrapper element there is nothing to hide,
+   * so withhold a baseline when `hideLoadingLayoutTarget` is `true`.
+   */
+  loadingPresentation: OptimizedEntrySnapshot['loadingPresentation']
   /**
    * `data-ctfl-*` attributes to spread onto the element that should be tracked. Empty until the
    * entry is resolved. Unlike `OptimizedEntry`, the hook does not block nested duplicates.
@@ -371,7 +388,9 @@ export function useOptimizedEntry(params: UseOptimizedEntryParams): UseOptimized
   const snapshot = useOptimizedEntrySnapshot({
     baselineEntry,
     clickable: params.clickable,
+    hasCustomLoadingFallback: params.hasCustomLoadingFallback,
     liveUpdates: params.liveUpdates,
+    targetDisplay: params.targetDisplay,
     trackClicks: params.trackClicks,
     trackHovers: params.trackHovers,
     trackViews: params.trackViews,
@@ -400,6 +419,7 @@ export function useOptimizedEntry(params: UseOptimizedEntryParams): UseOptimized
     isPresentationReady,
     isResolved: hasEntry && snapshot.isResolved,
     isEmptyVariant: snapshot.isEmptyVariant,
+    loadingPresentation: snapshot.loadingPresentation,
     trackingAttributes: snapshot.hostAttributes,
     trackingRef,
     metadata: hasEntry ? snapshot.metadata : undefined,

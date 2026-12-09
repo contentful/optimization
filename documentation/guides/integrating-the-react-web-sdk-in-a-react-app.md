@@ -734,8 +734,8 @@ function Article({ baselineEntry }: { baselineEntry: Entry }) {
 
 Both `trackingAttributes` and `trackingRef` are empty or inert until the entry resolves, and
 `trackingRef` does nothing during server rendering. To build a fuller `OptimizedEntry` replacement,
-the package also exports `useOptimizedEntrySnapshot`, `resolveChildren`, `resolveLoadingFallback`,
-and `resolveErrorFallback`. See [Building your own `OptimizedEntry`](#building-your-own-optimizedentry)
+the package also exports `resolveLoadingFallback`, `resolveChildren`, `resolveErrorFallback`, and
+`useOptimizedEntrySnapshot`, and `useOptimizedEntry` returns `loadingPresentation`. See [Building your own `OptimizedEntry`](#building-your-own-optimizedentry)
 for a worked example.
 
 For the resolver contract, see
@@ -1489,73 +1489,75 @@ Most apps never need this. `OptimizedEntry` with `as={false}`, or `useOptimizedE
 only when you need to own the render flow itself, such as a design-system component with its own
 loading and empty-variant behavior.
 
-`useOptimizedEntrySnapshot` is the same controller-backed state `OptimizedEntry` renders from. It
-gives you the entry to render, the `hostAttributes` that make the SDK track views, clicks, and
-hovers, and the loading decisions. `resolveLoadingFallback` turns a node or function fallback into
-a node.
+`useOptimizedEntry` gives you everything a replacement needs: managed or manual entry sources,
+`error`, `isEmptyVariant`, `trackingRef` and `trackingAttributes`, and `loadingPresentation`, the
+SDK's loading decisions. Pass `hasCustomLoadingFallback` when you render your own fallback so those
+decisions account for it, and `targetDisplay` when the loading element is `'inline'`.
+`resolveLoadingFallback` turns a node or function fallback into a node.
 
-**Adapt this to your use case:** `FlatEntry` renders no wrapper, hands the resolved entry and the
-tracking attributes to a render function, and spreads the attributes onto the element you choose.
-`ProductCard` is your app's component and must forward `data-*` props to a DOM element.
+**Adapt this to your use case:** `ManagedCard` fetches an entry by ID, renders no wrapper element,
+and attaches `trackingRef` to the element it renders. `CardError`, `CardSkeleton`, and
+`ProductCard` belong to your app.
 
 ```tsx
-import type { Entry } from 'contentful'
-import type { ReactNode } from 'react'
 import {
   type OptimizedEntryLoadingFallback,
-  type OptimizedEntryTrackingAttributes,
   resolveLoadingFallback,
-  useOptimizedEntrySnapshot,
+  useOptimizedEntry,
 } from '@contentful/optimization-react-web'
 
-interface FlatEntryProps {
-  baselineEntry: Entry
-  children: (entry: Entry, trackingAttributes: OptimizedEntryTrackingAttributes) => ReactNode
+interface ManagedCardProps {
+  entryId: string
   loadingFallback?: OptimizedEntryLoadingFallback
 }
 
-export function FlatEntry({ baselineEntry, children, loadingFallback }: FlatEntryProps): ReactNode {
-  const { entry, hostAttributes, isEmptyVariant, loadingPresentation } = useOptimizedEntrySnapshot({
-    baselineEntry,
+export function ManagedCard({ entryId, loadingFallback }: ManagedCardProps) {
+  const { entry, error, isEmptyVariant, loadingPresentation, trackingRef } = useOptimizedEntry({
+    entryId,
     hasCustomLoadingFallback: loadingFallback !== undefined,
   })
-  const { hideLoadingLayoutTarget, shouldRenderBaselineWhileLoading, showLoadingFallback } =
-    loadingPresentation
 
-  if (showLoadingFallback) {
+  if (error) return <CardError message={error.message} />
+  if (!entry) return <>{resolveLoadingFallback(loadingFallback)}</>
+
+  if (loadingPresentation.showLoadingFallback) {
     // With no wrapper element to hide, withhold a baseline that would be hidden.
-    return shouldRenderBaselineWhileLoading && !hideLoadingLayoutTarget
-      ? children(baselineEntry, hostAttributes)
-      : resolveLoadingFallback(loadingFallback)
+    return loadingPresentation.shouldRenderBaselineWhileLoading &&
+      !loadingPresentation.hideLoadingLayoutTarget ? (
+      <ProductCard entry={entry} />
+    ) : (
+      <>{resolveLoadingFallback(loadingFallback)}</>
+    )
   }
 
-  return isEmptyVariant ? null : children(entry, hostAttributes)
+  return isEmptyVariant ? null : (
+    <article ref={trackingRef}>
+      <ProductCard entry={entry} />
+    </article>
+  )
 }
 ```
 
 Use it like this:
 
 ```tsx
-<FlatEntry baselineEntry={entry} loadingFallback={<CardSkeleton />}>
-  {(resolvedEntry, trackingAttributes) => (
-    <ProductCard entry={resolvedEntry} {...trackingAttributes} />
-  )}
-</FlatEntry>
+<ManagedCard entryId="4ib0hsHWoSOnCVdDkizE8d" loadingFallback={<CardSkeleton />} />
 ```
 
-`FlatEntry` deliberately leaves out parts of `OptimizedEntry`. Add them yourself if you need them:
+For an entry you fetched yourself, pass `baselineEntry` instead of `entryId`. To track with `data-*`
+attributes instead of the ref, spread `trackingAttributes` onto the element; use one or the other.
 
-- **Managed entry fetching and `errorFallback`.** `FlatEntry` accepts only a `baselineEntry` you
-  fetched. `entryId`, `managedEntry`, `onEntryError`, and `errorFallback` are not covered.
-- **The duplicate-baseline guard.** `FlatEntry` does not apply the React-level guard that makes a
+`ManagedCard` deliberately leaves out parts of `OptimizedEntry`. Add them yourself if you need them:
+
+- **The duplicate-baseline guard.** `ManagedCard` does not apply the React-level guard that makes a
   nested `OptimizedEntry` for the same baseline entry render nothing, so avoid rendering one
   baseline entry twice.
 - **Loading layout handling.** `OptimizedEntry` reserves layout with a hidden placeholder element
-  while loading, and `FlatEntry` shows only the fallback.
-- **`trackingRef` and merge tags.** The render context's `trackingRef` and `getMergeTagValue` are
-  not available. Call `useOptimization().getMergeTagValue(...)` for merge tags.
-- **`onEntryResolved` and the `loadingAs`, `displayContents`, and `testId` props**, which only
-  apply to the wrapper.
+  while loading, and `ManagedCard` shows only the fallback.
+- **Merge tags and `onEntryResolved`.** The render context's `getMergeTagValue` and the
+  `onEntryResolved` callback are not available. Call `useOptimization().getMergeTagValue(...)` for
+  merge tags.
+- **The `loadingAs`, `displayContents`, and `testId` props**, which only apply to the wrapper.
 
 ## Production checks
 

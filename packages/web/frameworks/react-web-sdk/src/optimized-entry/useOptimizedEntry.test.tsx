@@ -47,6 +47,8 @@ function getPresentationCandidate(snapshot: OptimizedEntrySnapshot): string {
 async function renderHook(params: {
   baselineEntry: ReturnType<typeof makeEntry>
   liveUpdates?: boolean
+  hasCustomLoadingFallback?: boolean
+  targetDisplay?: 'block' | 'inline'
   trackViews?: boolean
   optimization: OptimizationSdk
   liveUpdatesContext?: LiveUpdatesContextValue
@@ -55,6 +57,8 @@ async function renderHook(params: {
   const {
     baselineEntry,
     liveUpdates,
+    hasCustomLoadingFallback,
+    targetDisplay,
     trackViews,
     optimization,
     liveUpdatesContext = defaultLiveUpdatesContext(),
@@ -63,7 +67,13 @@ async function renderHook(params: {
   let captured: UseOptimizedEntryResult | undefined = undefined
 
   function Probe(): null {
-    captured = useOptimizedEntry({ baselineEntry, liveUpdates, trackViews })
+    captured = useOptimizedEntry({
+      baselineEntry,
+      hasCustomLoadingFallback,
+      liveUpdates,
+      targetDisplay,
+      trackViews,
+    })
     return null
   }
 
@@ -551,6 +561,31 @@ describe('useOptimizedEntry', () => {
     expect(rendered.getResult()).not.toHaveProperty('isReady')
 
     await rendered.unmount()
+  })
+
+  it('returns loading presentation that follows the custom fallback and target display', async () => {
+    const baselineEntry = makeOptimizableEntry('4ib0hsHWoSOnCVdDkizE8d')
+    const { optimization } = createRuntime((entry) => ({ entry }))
+    const withoutFallback = await renderHook({ baselineEntry, optimization })
+    const withFallback = await renderHook({
+      baselineEntry,
+      hasCustomLoadingFallback: true,
+      optimization,
+      targetDisplay: 'inline',
+    })
+
+    expect(withoutFallback.getResult().loadingPresentation).toMatchObject({
+      showLoadingFallback: true,
+      shouldRenderBaselineWhileLoading: true,
+    })
+    expect(withFallback.getResult().loadingPresentation).toMatchObject({
+      showLoadingFallback: true,
+      shouldRenderBaselineWhileLoading: false,
+      targetDisplay: 'inline',
+    })
+
+    await withoutFallback.unmount()
+    await withFallback.unmount()
   })
 
   it('returns resolved variant data once selectedOptimizations are available', async () => {

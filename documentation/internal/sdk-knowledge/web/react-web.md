@@ -186,7 +186,8 @@ source: core-sdk#runtime/SnapshotRuntime.ts#SnapshotRuntime; core-sdk#runtime/Sn
   attributes (empty when a wrapper is present or unresolved), a baseline that would be hidden is
   withheld until the reveal timeout (`loadingFallback` renders before then), and an empty variant
   renders nothing. `useOptimizedEntry` accepts `clickable`/`trackClicks`/`trackHovers`/`trackViews`
-  and returns `trackingAttributes`, `isEmptyVariant`, and `trackingRef`. `trackingRef` (also in the
+  and `hasCustomLoadingFallback`/`targetDisplay` (forwarded to the snapshot), and returns
+  `trackingAttributes`, `isEmptyVariant`, `loadingPresentation`, and `trackingRef`. `trackingRef` (also in the
   render context, a no-op unless `as={false}` and the entry is resolved) is a callback ref that calls
   `tracking.enableElement` for views, clicks (with `clickable`), and hovers, defaulting each to on
   unless its option is `false`, independent of automatic tracking settings, and calls
