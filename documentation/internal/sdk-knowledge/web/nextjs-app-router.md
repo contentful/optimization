@@ -61,6 +61,8 @@ dependencies; each carries a symbol-anchored source pointer.
   paths. The server validates exactly one source at runtime, then resolves with request handoff
   selections; slug renders use the fetched baseline and resolved entry IDs for tracking. The binding
   does not forward `contentful` to browser config; managed fetching runs on the server side.
+  The server wrapper renders `display: contents` by default (`displayContents={false}` omits it) and
+  accepts `wrapperProps` (spread into the renderer; event handlers are not valid in server components), merged like the client component.
   The bound `OptimizationRoot` / `OptimizationProvider` accept `hydration` plus
   `prefetchManagedEntries` descriptors; descriptors are fetched server-side through
   `sdk.prefetchManagedEntries()` and merged into `handoff.entries`.

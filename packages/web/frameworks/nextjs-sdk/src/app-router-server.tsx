@@ -321,6 +321,7 @@ export function bindNextjsAppRouterServerOptimization(
       onEntryResolved: _onEntryResolved,
       testId,
       'data-testid': dataTestId,
+      wrapperProps,
       ...serverEntryProps
     } = props as NextjsBoundOptimizedEntryProps & Partial<IgnoredReactWebOptimizedEntryProps>
     const topLevelHandoffState =
@@ -348,13 +349,11 @@ export function bindNextjsAppRouterServerOptimization(
       selectedOptimizations: handoffState?.selectedOptimizations,
       ...getContextTracking(serverEntryProps, baselineEntry, resolvedData),
     }
-    const testAttributes =
-      dataTestId === undefined && testId === undefined
-        ? {}
-        : { 'data-testid': dataTestId ?? testId }
+    const testAttributes = { 'data-testid': dataTestId ?? testId }
     return renderOptimizedEntryOnServer({
-      ...serverEntryProps,
       ...testAttributes,
+      ...wrapperProps,
+      ...serverEntryProps,
       baselineEntry,
       children: resolveOptimizedEntryChildren(
         toServerOptimizedEntryChildren(children),

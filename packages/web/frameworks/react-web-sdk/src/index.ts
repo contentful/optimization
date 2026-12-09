@@ -55,6 +55,7 @@ export type {
   OptimizedEntryRenderContext,
   OptimizedEntryRenderProp,
   OptimizedEntryWrapperElement,
+  OptimizedEntryWrapperProps,
 } from './optimized-entry/OptimizedEntry'
 export {
   resolveChildren,

@@ -1,10 +1,11 @@
-import type {
-  OptimizedEntryLoadingTargetDisplay,
-  OptimizedEntryMetadata,
-  OptimizedEntryTrackingAttributes,
+import {
+  OPTIMIZED_ENTRY_HOST_DISPLAY,
+  type OptimizedEntryLoadingTargetDisplay,
+  type OptimizedEntryMetadata,
+  type OptimizedEntryTrackingAttributes,
 } from '@contentful/optimization-web/presentation'
 import type { ChainModifiers, EntrySkeletonType, LocaleCode } from 'contentful'
-import type { CSSProperties, JSX, ReactNode } from 'react'
+import type { CSSProperties, HTMLAttributes, JSX, ReactNode } from 'react'
 import type { OptimizationSdk } from '../context/OptimizationContext'
 import type { OptimizedEntryTrackingRef } from './useTrackingRef'
 
@@ -30,6 +31,49 @@ type VoidElement =
   | 'track'
   | 'wbr'
 export type WrapperElement = Exclude<keyof JSX.IntrinsicElements, VoidElement>
+/**
+ * Attributes passed through to the wrapper element, such as `className`, `id`, `style`, `aria-*`,
+ * and `data-*` attributes.
+ *
+ * @remarks
+ * `data-ctfl-*` attributes are reserved for tracking; the SDK's own values override them.
+ */
+export type WrapperProps = Omit<
+  HTMLAttributes<HTMLElement>,
+  'children' | 'dangerouslySetInnerHTML'
+> &
+  Partial<Record<`data-${string}`, string | number | boolean | undefined>>
+
+const CONTENTS_WRAPPER_STYLE = Object.freeze({ display: OPTIMIZED_ENTRY_HOST_DISPLAY })
+
+interface WrapperAttributeOptions {
+  readonly displayContents: boolean
+  readonly loadingVisibility: 'hidden' | 'visible' | undefined
+  readonly wrapperProps: WrapperProps | undefined
+}
+
+/**
+ * Builds the wrapper element attributes: consumer `wrapperProps` with `style` merged as `display: contents`, then the consumer style, then the loading
+ * `visibility: hidden`, which always wins.
+ */
+export function resolveWrapperAttributes({
+  displayContents,
+  loadingVisibility,
+  wrapperProps,
+}: WrapperAttributeOptions): Record<string, unknown> {
+  const { style, ...passthroughProps } = wrapperProps ?? {}
+
+  return {
+    ...passthroughProps,
+    style: {
+      ...(displayContents ? CONTENTS_WRAPPER_STYLE : undefined),
+      ...style,
+      ...(loadingVisibility === 'hidden' ? { visibility: 'hidden' } : undefined),
+    },
+    'data-ctfl-loading-layout-target': loadingVisibility === undefined ? undefined : 'true',
+  }
+}
+
 export interface OptimizedEntryRenderContext<
   S extends EntrySkeletonType = EntrySkeletonType,
   M extends ChainModifiers = ChainModifiers,

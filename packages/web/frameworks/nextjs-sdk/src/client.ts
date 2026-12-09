@@ -57,6 +57,7 @@ export type {
   OptimizedEntryTrackingAttributes,
   OptimizedEntryTrackingRef,
   OptimizedEntryWrapperElement,
+  OptimizedEntryWrapperProps,
   TrackEntryInteractionOptions,
   UseEntryResolverResult,
   UseMergeTagResolverResult,

@@ -1052,6 +1052,52 @@ describe('OptimizedEntry', () => {
     await view.unmount()
   })
 
+  it('passes wrapperProps through to the wrapper and merges style after display: contents', async () => {
+    const { optimization } = createRuntime((entry) => ({ entry }))
+
+    const view = await renderComponent(
+      <OptimizedEntry
+        baselineEntry={baseline}
+        wrapperProps={{
+          className: 'card',
+          id: 'hero',
+          'aria-label': 'Hero',
+          'data-extra': 'yes',
+          style: { color: 'red' },
+        }}
+      >
+        content
+      </OptimizedEntry>,
+      optimization,
+    )
+    const wrapper = getWrapper(view.container)
+    expect(wrapper.className).toBe('card')
+    expect(wrapper.id).toBe('hero')
+    expect(wrapper.getAttribute('aria-label')).toBe('Hero')
+    expect(wrapper.dataset.extra).toBe('yes')
+    expect(wrapper.style.color).toBe('red')
+    expect(wrapper.style.display).toBe('contents')
+    await view.unmount()
+  })
+
+  it('lets a wrapperProps style override display and keeps loading visibility hidden', async () => {
+    const { optimization } = createRuntime((entry) => ({ entry }))
+
+    const view = await renderComponent(
+      <OptimizedEntry
+        baselineEntry={baseline}
+        wrapperProps={{ style: { display: 'block', visibility: 'visible' } }}
+      >
+        content
+      </OptimizedEntry>,
+      optimization,
+    )
+    const wrapper = getWrapper(view.container)
+    expect(wrapper.style.display).toBe('block')
+    expect(wrapper.style.visibility).toBe('visible')
+    await view.unmount()
+  })
+
   it('rejects void elements as the wrapper at the type level', () => {
     const allowed: OptimizedEntryProps['as'] = 'section'
     // @ts-expect-error -- void elements cannot host children.

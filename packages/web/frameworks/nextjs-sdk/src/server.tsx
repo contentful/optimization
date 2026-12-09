@@ -186,6 +186,8 @@ type ServerOptimizedEntryOwnProps<
 > = ServerTrackingAttributeOptions & {
   readonly as?: TElement
   readonly children?: ReactNode
+  /** Render the wrapper with `display: contents`, matching the client component. Defaults to `true`. */
+  readonly displayContents?: boolean
 } & (
     | {
         readonly baselineEntry: ServerTrackingBaselineEntry<S, M, L>

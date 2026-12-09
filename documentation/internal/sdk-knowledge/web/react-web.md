@@ -182,6 +182,7 @@ source: core-sdk#runtime/SnapshotRuntime.ts#SnapshotRuntime; core-sdk#runtime/Sn
   `true`; recommended with semantic or structural `as` such as `li`, `ul`, `nav`, table parts, headings). The loading layout target is a neutral element chosen by `as`'s content model (`span` for
   inline and phrasing-only hosts, `div` otherwise, so hosts that reject both, such as lists and
   tables, need `loadingAs`: an element name overrides the choice, `false` hides the wrapper itself). Plain-node children still emit tracking attributes.
+  `wrapperProps` (`OptimizedEntryWrapperProps`: `HTMLAttributes` minus `children`, plus `data-*`) is spread onto the wrapper in every state; `style` merges as `display: contents` then consumer style then loading `visibility: hidden`, SDK-set `data-ctfl-*` values override consumer ones, a `data-testid` in `wrapperProps` overrides `testId`, and it has no effect with `as={false}`.
   `as={false}` renders no wrapper: the render context's `trackingAttributes` carries the host
   attributes (empty when a wrapper is present or unresolved), a baseline that would be hidden is
   withheld until the reveal timeout (`loadingFallback` renders before then), and an empty variant
@@ -195,7 +196,7 @@ source: core-sdk#runtime/SnapshotRuntime.ts#SnapshotRuntime; core-sdk#runtime/Sn
   `useOptimizedEntrySnapshot`, `resolveChildren`/`resolveLoadingFallback`/`resolveErrorFallback`, and
   `OPTIMIZED_ENTRY_HOST_DISPLAY`, plus the `OptimizedEntryTrackingRef`, `OptimizedEntryTrackingAttributes`,
   `OptimizedEntrySnapshot`, and `OptimizedEntryWrapperElement` types.
-  source: react-web-sdk#optimized-entry/useOptimizedEntry.ts#useOptimizedEntrySnapshot; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#resolveChildren; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#resolveLoadingLayoutTarget; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#WrapperElement; react-web-sdk#optimized-entry/OptimizedEntry.tsx#OptimizedEntry; web-sdk#presentation/OptimizedEntryController.ts#OPTIMIZED_ENTRY_HOST_DISPLAY
+  source: react-web-sdk#optimized-entry/useOptimizedEntry.ts#useOptimizedEntrySnapshot; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#resolveChildren; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#resolveLoadingLayoutTarget; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#WrapperElement; react-web-sdk#optimized-entry/OptimizedEntry.tsx#OptimizedEntry; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#resolveWrapperAttributes; web-sdk#presentation/OptimizedEntryController.ts#OPTIMIZED_ENTRY_HOST_DISPLAY
 
 ## Identifier ownership
 
