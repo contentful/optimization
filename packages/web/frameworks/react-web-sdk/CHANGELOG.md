@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.2.0](https://github.com/contentful/optimization/compare/optimization-react-web-v2.1.3...optimization-react-web-v2.2.0) (2026-12-09)
+
+### Features
+
+- **react-web:** allow flexible OptimizedEntry host element ([#607](https://github.com/contentful/optimization/issues/607)) ([0d6c8b3](https://github.com/contentful/optimization/commit/0d6c8b31a2dd7faa7246d5217e8e02e04c2b0d68))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @contentful/optimization-web bumped to 2.2.0
+
 ## [2.1.3](https://github.com/contentful/optimization/compare/optimization-react-web-v2.1.2...optimization-react-web-v2.1.3) (2026-11-06)
 
 ### Bug Fixes
