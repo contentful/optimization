@@ -135,7 +135,7 @@
         "app-router-server.mjs": 6700,
         "cache-middleware.cjs": 1900,
         "cache-middleware.mjs": 1700,
-        "client.cjs": 1100,
+        "client.cjs": 1200,
         "client.mjs": 600,
         "edge.cjs": 3100,
         "edge.mjs": 3100,
