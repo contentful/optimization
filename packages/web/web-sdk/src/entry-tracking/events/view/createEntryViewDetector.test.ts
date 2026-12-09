@@ -312,6 +312,172 @@ describe('EntryViewTracker', () => {
     cleanup()
   })
 
+  it('retargets display:contents entries on resize when a stylesheet changes the rendered child', async () => {
+    const stylesheet = document.createElement('style')
+    stylesheet.textContent = '.second { display: none }'
+    document.head.append(stylesheet)
+
+    const root = document.createElement('div')
+    setRect(root, rect(0, 0, 300, 100))
+    document.body.append(root)
+
+    const entry = document.createElement('div')
+    entry.dataset.ctflEntryId = 'entry-resize-retarget-view'
+    entry.style.display = 'contents'
+
+    const first = document.createElement('div')
+    first.className = 'first'
+    const second = document.createElement('div')
+    second.className = 'second'
+    entry.append(first, second)
+    root.append(entry)
+
+    const { core, trackView } = createCore()
+    const { cleanup, tracker } = createEntryTrackingHarness(createEntryViewDetector(core))
+
+    tracker.start({ root })
+
+    const instance = io.getLast()
+
+    if (!instance) {
+      throw new Error('IntersectionObserver polyfill instance not found')
+    }
+
+    // A media query would do this: no DOM mutation inside the entry, only a resize.
+    stylesheet.textContent = '.first { display: none }'
+    window.dispatchEvent(new Event('resize'))
+
+    instance.trigger({ target: second, isIntersecting: true, intersectionRatio: 1 })
+    await advance(1000)
+
+    expect(trackView).toHaveBeenCalledTimes(1)
+
+    cleanup()
+    stylesheet.remove()
+  })
+
+  it('re-measures virtual display:contents entries that move without any event', async () => {
+    const root = document.createElement('div')
+    setRect(root, rect(0, 0, 300, 100))
+    document.body.append(root)
+
+    const entry = document.createElement('div')
+    entry.dataset.ctflEntryId = 'entry-poll-view'
+    entry.style.display = 'contents'
+    entry.append('Plain text')
+    root.append(entry)
+
+    const rects = new Map<Element, DOMRect[]>([[entry, [rect(10, 500, 120, 20)]]])
+    stubRangeRects(rects)
+
+    const { core, trackView } = createCore()
+    const { cleanup, tracker } = createEntryTrackingHarness(createEntryViewDetector(core))
+
+    tracker.start({ root })
+    await advance(1000)
+    expect(trackView).not.toHaveBeenCalled()
+
+    // No scroll, resize, transition, animation, load, or tracked mutation.
+    rects.set(entry, [rect(10, 10, 120, 20)])
+    await advance(2000)
+
+    expect(trackView).toHaveBeenCalledTimes(1)
+
+    cleanup()
+  })
+
+  it('tracks an outer entry and a nested entry that share a rendered child', async () => {
+    const root = document.createElement('div')
+    setRect(root, rect(0, 0, 300, 100))
+    document.body.append(root)
+
+    const outer = document.createElement('div')
+    outer.dataset.ctflEntryId = 'entry-outer-view'
+    outer.style.display = 'contents'
+    const nested = document.createElement('div')
+    nested.dataset.ctflEntryId = 'entry-nested-view'
+    nested.style.display = 'contents'
+    const child = document.createElement('div')
+    nested.append(child)
+    outer.append(nested)
+    root.append(outer)
+
+    const observed: Element[] = []
+    const PolyfilledIO = globalThis.IntersectionObserver
+    class RecordingIO extends PolyfilledIO {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        super(callback, options)
+        const { observe } = this
+        this.observe = (target: Element): void => {
+          observed.push(target)
+          observe.call(this, target)
+        }
+      }
+    }
+    rs.stubGlobal('IntersectionObserver', RecordingIO)
+
+    const { core, trackView } = createCore()
+    const { cleanup, tracker } = createEntryTrackingHarness(createEntryViewDetector(core))
+
+    tracker.start({ root })
+    rs.stubGlobal('IntersectionObserver', PolyfilledIO)
+
+    const instance = io.getLast()
+
+    if (!instance) {
+      throw new Error('IntersectionObserver polyfill instance not found')
+    }
+
+    // A state joining an already-observed target must get a fresh initial notification.
+    expect(observed.filter((target) => target === child).length).toBeGreaterThan(1)
+
+    instance.trigger({ target: child, isIntersecting: true, intersectionRatio: 1 })
+    await advance(1000)
+
+    expect(trackView).toHaveBeenCalledTimes(2)
+    expect(trackView).toHaveBeenCalledWith(
+      expect.objectContaining({ componentId: 'entry-outer-view' }),
+    )
+    expect(trackView).toHaveBeenCalledWith(
+      expect.objectContaining({ componentId: 'entry-nested-view' }),
+    )
+
+    cleanup()
+  })
+
+  it('measures nested entries as part of an outer display:contents entry', async () => {
+    const root = document.createElement('div')
+    setRect(root, rect(0, 0, 300, 100))
+    document.body.append(root)
+
+    const outer = document.createElement('div')
+    outer.dataset.ctflEntryId = 'entry-outer-mixed-view'
+    outer.style.display = 'contents'
+    const own = document.createElement('div')
+    const nested = document.createElement('div')
+    nested.dataset.ctflEntryId = 'entry-nested-mixed-view'
+    nested.style.display = 'contents'
+    const nestedChild = document.createElement('div')
+    nested.append(nestedChild)
+    outer.append(own, nested)
+    root.append(outer)
+
+    stubRangeRects(new Map<Element, DOMRect[]>([[outer, [rect(10, 10, 100, 40)]]]))
+
+    const { core, trackView } = createCore()
+    const { cleanup, tracker } = createEntryTrackingHarness(createEntryViewDetector(core))
+
+    tracker.start({ root })
+    await advance(1000)
+
+    // Two rendered targets (own child and the nested child) means aggregate measurement.
+    expect(trackView).toHaveBeenCalledWith(
+      expect.objectContaining({ componentId: 'entry-outer-mixed-view' }),
+    )
+
+    cleanup()
+  })
+
   it('prefers manual data when manually observing an element', async () => {
     const element = document.createElement('section')
     document.body.append(element)

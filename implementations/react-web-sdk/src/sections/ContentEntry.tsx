@@ -65,7 +65,9 @@ export function ContentEntry({
         trackViews={autoTrackViews ? undefined : false}
       >
         {(resolvedEntry, { getMergeTagValue }) => {
-          const richTextField = Object.values(resolvedEntry.fields).find(isRichTextDocument)
+          const richTextField = Object.values<unknown>(resolvedEntry.fields).find(
+            isRichTextDocument,
+          )
           const fullLabel = `Entry: ${resolvedEntry.sys.id}`
 
           const content = (

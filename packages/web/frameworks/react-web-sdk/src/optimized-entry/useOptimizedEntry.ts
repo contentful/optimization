@@ -14,6 +14,7 @@ import {
   type OptimizedEntrySdk,
   type OptimizedEntrySnapshot,
   type OptimizedEntrySourceSnapshot,
+  type OptimizedEntryTrackingAttributes,
 } from '@contentful/optimization-web/presentation'
 import type { ChainModifiers, Entry, EntrySkeletonType, LocaleCode } from 'contentful'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -21,12 +22,31 @@ import { useBeforeInitialPageReady } from '../context/BeforeInitialPageContext'
 import { useOptimizationHydrationMode } from '../context/OptimizationHydrationContext'
 import { useLiveUpdates } from '../hooks/useLiveUpdates'
 import { useOptimizationContext } from '../hooks/useOptimization'
+import { useTrackingRef, type OptimizedEntryTrackingRef } from './useTrackingRef'
 
 interface UseOptimizedEntrySharedParams {
   /** Per-entry live-update override. */
   liveUpdates?: boolean
+  /**
+   * Set when you render your own loading fallback, so `loadingPresentation` accounts for it.
+   * Defaults to `false`.
+   */
+  hasCustomLoadingFallback?: boolean
+  /**
+   * Display of the element you render while loading. Used by `loadingPresentation` to decide how
+   * the loading layout target is shown.
+   */
+  targetDisplay?: 'block' | 'inline'
   /** Callback invoked when SDK-managed entry fetching fails. */
   onEntryError?: (error: Error) => void
+  /** Marks the tracked element as a click target. */
+  clickable?: boolean
+  /** Per-entry click tracking override. */
+  trackClicks?: boolean
+  /** Per-entry hover tracking override. */
+  trackHovers?: boolean
+  /** Per-entry view tracking override. */
+  trackViews?: boolean
 }
 
 export type UseOptimizedEntryBaselineParams<
@@ -96,6 +116,27 @@ export interface UseOptimizedEntryResult<TEntry extends Entry | undefined = Entr
   isPresentationReady: boolean
   /** Whether the current entry has been resolved and metadata can be consumed. */
   isResolved: boolean
+  /** Whether the resolved variant deliberately renders no visible content. */
+  isEmptyVariant: boolean
+  /**
+   * Loading and fallback rendering decisions: whether to show a loading fallback, whether the
+   * baseline may render while loading, and whether a hidden layout target applies. Use it when you
+   * render the entry without `OptimizedEntry`. Without a wrapper element there is nothing to hide,
+   * so withhold a baseline when `hideLoadingLayoutTarget` is `true`.
+   */
+  loadingPresentation: OptimizedEntrySnapshot['loadingPresentation']
+  /**
+   * `data-ctfl-*` attributes to spread onto the element that should be tracked. Empty until the
+   * entry is resolved. Unlike `OptimizedEntry`, the hook does not block nested duplicates.
+   */
+  trackingAttributes: OptimizedEntryTrackingAttributes
+  /**
+   * Callback ref that tracks its element through the manual `tracking.enableElement` API instead
+   * of `data-ctfl-*` attributes. Independent of automatic tracking settings: views, clicks, and
+   * hovers are tracked unless `trackViews`, `trackClicks`, or `trackHovers` is `false`. Use this or
+   * `trackingAttributes` for an element, not both.
+   */
+  trackingRef: OptimizedEntryTrackingRef
   /** Baseline, resolved-entry, and optimization metadata for render surfaces. */
   metadata: OptimizedEntryMetadataFor<Exclude<TEntry, undefined>> | undefined
   /** Full resolved entry data returned by the SDK resolver. */
@@ -346,10 +387,24 @@ export function useOptimizedEntry(params: UseOptimizedEntryParams): UseOptimized
   const baselineEntry = managedEntry.entry ?? loadingEntry
   const snapshot = useOptimizedEntrySnapshot({
     baselineEntry,
+    clickable: params.clickable,
+    hasCustomLoadingFallback: params.hasCustomLoadingFallback,
     liveUpdates: params.liveUpdates,
+    targetDisplay: params.targetDisplay,
+    trackClicks: params.trackClicks,
+    trackHovers: params.trackHovers,
+    trackViews: params.trackViews,
   })
   const hasEntry = managedEntry.entry !== undefined
   const isPresentationReady = hasEntry && snapshot.isPresentationReady
+  const trackingRef = useTrackingRef({
+    clickable: params.clickable,
+    isEnabled: hasEntry && snapshot.isResolved,
+    snapshot,
+    trackClicks: params.trackClicks,
+    trackHovers: params.trackHovers,
+    trackViews: params.trackViews,
+  })
 
   return {
     canOptimize: snapshot.canOptimize,
@@ -363,6 +418,10 @@ export function useOptimizedEntry(params: UseOptimizedEntryParams): UseOptimized
     }),
     isPresentationReady,
     isResolved: hasEntry && snapshot.isResolved,
+    isEmptyVariant: snapshot.isEmptyVariant,
+    loadingPresentation: snapshot.loadingPresentation,
+    trackingAttributes: snapshot.hostAttributes,
+    trackingRef,
     metadata: hasEntry ? snapshot.metadata : undefined,
     resolvedData: snapshot.resolvedData,
     selectedOptimization: hasEntry ? snapshot.selectedOptimization : undefined,

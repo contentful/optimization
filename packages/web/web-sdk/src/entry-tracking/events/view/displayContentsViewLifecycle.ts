@@ -53,6 +53,13 @@ export const syncDisplayContentsMutationObserver = (
   return observer
 }
 
+// Fallback cadence for geometry changes that raise no event, such as JS-driven animation or
+// layout shifts caused by content outside the entry.
+const VIRTUAL_POLL_INTERVAL_MS = 250
+
+// Events that can change a virtual target's geometry without a scroll, resize, or tracked mutation.
+const VIRTUAL_LAYOUT_EVENTS = ['transitionend', 'animationend', 'load'] as const
+
 export const syncVirtualMeasurementListeners = (
   current: (() => void) | undefined,
   hasVirtualStates: boolean,
@@ -70,16 +77,49 @@ export const syncVirtualMeasurementListeners = (
   if (current) return current
 
   const { visualViewport } = window
+  const pollId = setInterval(schedule, VIRTUAL_POLL_INTERVAL_MS)
 
   window.addEventListener('resize', schedule)
   document.addEventListener('scroll', schedule, true)
+  VIRTUAL_LAYOUT_EVENTS.forEach((type) => {
+    document.addEventListener(type, schedule, true)
+  })
   visualViewport?.addEventListener('resize', schedule)
   visualViewport?.addEventListener('scroll', schedule)
 
   return (): void => {
+    clearInterval(pollId)
     window.removeEventListener('resize', schedule)
     document.removeEventListener('scroll', schedule, true)
+    VIRTUAL_LAYOUT_EVENTS.forEach((type) => {
+      document.removeEventListener(type, schedule, true)
+    })
     visualViewport?.removeEventListener('resize', schedule)
     visualViewport?.removeEventListener('scroll', schedule)
+  }
+}
+
+/**
+ * Re-resolve display:contents sources on viewport resize, since media queries can change which
+ * descendants render without any DOM mutation the mutation observer would see.
+ */
+export const syncDisplayContentsResizeListener = (
+  current: (() => void) | undefined,
+  hasStates: boolean,
+  onResize: () => void,
+): (() => void) | undefined => {
+  if (!CAN_ADD_LISTENERS) return current
+
+  if (!hasStates) {
+    current?.()
+    return undefined
+  }
+
+  if (current) return current
+
+  window.addEventListener('resize', onResize)
+
+  return (): void => {
+    window.removeEventListener('resize', onResize)
   }
 }

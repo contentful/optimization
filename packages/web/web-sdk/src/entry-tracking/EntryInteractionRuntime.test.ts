@@ -360,18 +360,41 @@ describe('EntryInteractionRuntime', () => {
     expect(hoverDetector.start).toHaveBeenCalledTimes(1)
   })
 
-  it('reset stops all interaction trackers and clears element overrides', () => {
-    const { clickDetector, hoverDetector, runtime, viewDetector } = createRuntime({ clicks: false })
+  it('reset restarts trackers and re-applies auto-tracking and element overrides', () => {
+    const { clickDetector, hoverDetector, runtime, viewDetector } = createRuntime({
+      clicks: false,
+    })
     const element = document.createElement('div')
+    const options = { data: { entryId: 'entry-reset' } }
 
-    runtime.tracking.enableElement('clicks', element, { data: { entryId: 'entry-reset' } })
+    runtime.tracking.enable('hovers')
+    runtime.tracking.enableElement('clicks', element, options)
+    clickDetector.enableElement.mockClear()
     runtime.reset()
-    runtime.tracking.clearElement('clicks', element)
 
     expect(clickDetector.stop).toHaveBeenCalledTimes(1)
+    expect(clickDetector.start).toHaveBeenCalledTimes(2)
+    expect(clickDetector.enableElement).toHaveBeenCalledWith(element, options)
     expect(hoverDetector.stop).toHaveBeenCalledTimes(1)
-    expect(viewDetector.stop).toHaveBeenCalledTimes(1)
-    expect(clickDetector.clearElement).not.toHaveBeenCalled()
+    expect(hoverDetector.start).toHaveBeenCalledTimes(2)
+    expect(viewDetector.start).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops overrides for elements removed from the document, but keeps re-inserted ones', async () => {
+    const { clickDetector, runtime } = createRuntime({ clicks: false })
+    const removed = document.createElement('div')
+    const moved = document.createElement('div')
+    document.body.append(removed, moved)
+
+    runtime.tracking.enableElement('clicks', removed, {})
+    runtime.tracking.enableElement('clicks', moved, {})
+    removed.remove()
+    moved.remove()
+    document.body.append(moved)
+    await Promise.resolve()
+
+    expect(clickDetector.clearElement).toHaveBeenCalledTimes(1)
+    expect(clickDetector.clearElement).toHaveBeenCalledWith(removed)
   })
 
   it('destroy stops trackers and clears entry observation state', () => {

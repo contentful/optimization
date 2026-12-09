@@ -107,16 +107,20 @@ describe('@contentful/optimization-react-web core providers', () => {
     expect(OptimizedEntry).toBeTypeOf('function')
   })
 
-  it('keeps runtime export keys unchanged when before initial page types are exported', () => {
+  it('keeps runtime export keys stable when types are exported', () => {
     expect(Object.keys(ReactWebSdk).sort()).toEqual([
       'LiveUpdatesContext',
       'LiveUpdatesProvider',
+      'OPTIMIZED_ENTRY_HOST_DISPLAY',
       'OptimizationAnalyticsRoot',
       'OptimizationContext',
       'OptimizationProvider',
       'OptimizationRoot',
       'OptimizedEntry',
       'prefetchManagedEntries',
+      'resolveChildren',
+      'resolveErrorFallback',
+      'resolveLoadingFallback',
       'useCanOptimizeState',
       'useConsentState',
       'useEntryResolver',
@@ -127,6 +131,7 @@ describe('@contentful/optimization-react-web core providers', () => {
       'useOptimizationActions',
       'useOptimizationContext',
       'useOptimizedEntry',
+      'useOptimizedEntrySnapshot',
       'useProfileState',
       'useSelectedOptimizationsState',
     ])

@@ -229,14 +229,23 @@ The same runtime can be controlled after initialization:
 | `tracking.disableElement(interaction, element)`          | Force-disables one element.                                                                        |
 | `tracking.clearElement(interaction, element)`            | Removes the manual override so the element falls back to attribute overrides or automatic state.   |
 
+Manual registration is independent of automatic tracking settings. For click tracking,
+`enableElement('clicks', element, { clickable: true })` marks a non-semantic element as clickable,
+equivalent to `data-ctfl-clickable="true"`. Use `clearElement(...)` to remove a registration when the
+element unmounts; `disableElement(...)` keeps the element registered with an override of `false`.
+
 For each element, the runtime resolves tracking in this order:
 
 1. Manual API override from `enableElement(...)` or `disableElement(...)`.
 2. Per-element `data-ctfl-track-*` override.
 3. Global automatic tracking state and the element registry.
 
-`reset()` stops interaction trackers and clears manual element overrides. `destroy()` also
-disconnects DOM observers and browser lifecycle listeners. Delayed view and hover callbacks from
+`reset()` restarts interaction trackers, so pending view and hover callbacks from the previous
+profile are discarded while automatic tracking settings and manual element overrides carry over
+without any further calls. Overrides for
+elements removed from the document are dropped automatically. A `data` option may be a function;
+it is called each time an event payload is built, so it can return current values. `destroy()` clears
+the overrides and also disconnects DOM observers and browser lifecycle listeners. Delayed view and hover callbacks from
 stopped tracking cannot emit into a replacement tracking lifecycle.
 
 ## DOM discovery
@@ -308,7 +317,8 @@ entry ID are treated as separate sticky targets.
 ### `display: contents` wrappers
 
 React Web renders `OptimizedEntry` with `display: contents` by default so the wrapper can carry
-tracking metadata without adding a layout box. Because the wrapper has no box of its own, view
+tracking metadata without adding a layout box. Pass `displayContents={false}` to render a normal
+box instead. Because the wrapper has no box of its own, view
 tracking resolves what rendered area to measure.
 
 When the wrapper has one rendered element child and no visible text, the view detector observes that

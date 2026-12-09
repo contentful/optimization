@@ -433,6 +433,23 @@ describe('Next.js App Router v2 binding', () => {
     expect(html).toContain(variantEntry.sys.id)
   })
 
+  it('renders no wrapper and exposes tracking attributes with as={false}', async () => {
+    setCurrentNextRequest()
+    mockRequestPage({ accepted: true, data: optimizationData })
+    const { request } = bindNextjsAppRouterServerOptimization(sdkConfig)
+
+    const entry = await request.OptimizedEntry({
+      baselineEntry: optimizedEntry,
+      as: false,
+      children: (_resolved, { trackingAttributes }) =>
+        React.createElement('article', trackingAttributes, 'content'),
+    })
+    const html = await renderToHtml(entry)
+
+    expect(html.startsWith('<article')).toBe(true)
+    expect(html).toContain(`data-ctfl-entry-id="${variantEntry.sys.id}"`)
+  })
+
   it('keeps selected content behind request initialization after managed fetching finishes', async () => {
     setCurrentNextRequest()
     const experienceStarted = Promise.withResolvers<undefined>()

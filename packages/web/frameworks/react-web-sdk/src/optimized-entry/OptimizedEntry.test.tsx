@@ -964,6 +964,102 @@ describe('OptimizedEntry', () => {
     await spanView.unmount()
   })
 
+  it('renders no wrapper and exposes tracking attributes to the render prop with as={false}', async () => {
+    const { optimization } = createRuntime((entry) => ({ entry }))
+
+    const view = await renderComponent(
+      <OptimizedEntry baselineEntry={baseline} as={false}>
+        {(_resolved, context) => <article {...context.trackingAttributes}>content</article>}
+      </OptimizedEntry>,
+      optimization,
+    )
+    const { firstElementChild: root } = view.container
+
+    expect(view.container.childElementCount).toBe(1)
+    expect(root?.tagName).toBe('ARTICLE')
+    expect(root?.getAttribute('data-ctfl-entry-id')).toBeTruthy()
+    await view.unmount()
+  })
+
+  it('withholds the baseline until the reveal timeout when rendering without a wrapper', async () => {
+    rs.useFakeTimers()
+    const { optimization } = createRuntime((entry, selectedOptimizations) => {
+      if (!selectedOptimizations?.length) return { entry }
+      return { entry: variantA, selectedOptimization: selectedOptimizations[0] }
+    })
+
+    const view = await renderComponent(
+      <OptimizedEntry baselineEntry={optimizedBaseline} as={false}>
+        {(resolved) => <span>{readTitle(resolved)}</span>}
+      </OptimizedEntry>,
+      optimization,
+    )
+
+    expect(view.container.childElementCount).toBe(0)
+
+    await act(async () => {
+      await rs.advanceTimersByTimeAsync(5000)
+    })
+
+    expect(view.container.textContent).toContain('6KfLDCdA75BGwr5HfSeXac')
+    expect(view.container.querySelector('[data-ctfl-loading-layout-target]')).toBeNull()
+
+    await view.unmount()
+    rs.useRealTimers()
+  })
+
+  it('renders only the loading fallback before the timeout when rendering without a wrapper', async () => {
+    rs.useFakeTimers()
+    const { optimization } = createRuntime((entry) => ({ entry }))
+
+    const view = await renderComponent(
+      <OptimizedEntry
+        baselineEntry={optimizedBaseline}
+        as={false}
+        loadingFallback={() => <span>loading</span>}
+      >
+        {(resolved) => <span>{readTitle(resolved)}</span>}
+      </OptimizedEntry>,
+      optimization,
+    )
+
+    expect(view.container.textContent).toBe('loading')
+
+    await act(async () => {
+      await rs.advanceTimersByTimeAsync(5000)
+    })
+
+    expect(view.container.textContent).toContain('6KfLDCdA75BGwr5HfSeXac')
+    expect(view.container.textContent).not.toContain('loading')
+
+    await view.unmount()
+    rs.useRealTimers()
+  })
+
+  it('supports any intrinsic element as the wrapper and displayContents={false}', async () => {
+    const { optimization } = createRuntime((entry) => ({ entry }))
+
+    const view = await renderComponent(
+      <OptimizedEntry baselineEntry={baseline} as="section" displayContents={false}>
+        section-wrapper
+      </OptimizedEntry>,
+      optimization,
+    )
+    const wrapper = getWrapper(view.container)
+    expect(wrapper.tagName).toBe('SECTION')
+    expect(wrapper.style.display).toBe('')
+    expect(wrapper.dataset.ctflEntryId).toBeDefined()
+    await view.unmount()
+  })
+
+  it('rejects void elements as the wrapper at the type level', () => {
+    const allowed: OptimizedEntryProps['as'] = 'section'
+    // @ts-expect-error -- void elements cannot host children.
+    const rejected: OptimizedEntryProps['as'] = 'img'
+
+    expect([allowed, rejected]).toHaveLength(2)
+  })
+
   it('retains loading layout-target behavior when display:contents visibility is unsupported', async () => {
     const { optimization } = createRuntime((entry, selectedOptimizations) => {
       if (!selectedOptimizations?.length) return { entry }
@@ -1002,6 +1098,56 @@ describe('OptimizedEntry', () => {
     expect(spanLoadingTarget.tagName).toBe('SPAN')
     expect(spanLoadingTarget.style.display).toBe('inline')
     await spanView.unmount()
+  })
+
+  it.each([
+    ['section', undefined, 'DIV', 'block'],
+    ['p', undefined, 'SPAN', 'block'],
+    ['a', undefined, 'SPAN', 'inline'],
+    ['ul', 'li', 'LI', 'block'],
+    ['div', 'em', 'EM', 'inline'],
+  ] as const)(
+    'renders a loading target inside %s (loadingAs %s) that fits its content model',
+    async (as, loadingAs, tagName, display) => {
+      const { optimization } = createRuntime((entry, selectedOptimizations) => {
+        if (!selectedOptimizations?.length) return { entry }
+        return { entry: variantA, selectedOptimization: selectedOptimizations[0] }
+      })
+
+      const view = await renderComponent(
+        <OptimizedEntry baselineEntry={optimizedBaseline} as={as} loadingAs={loadingAs}>
+          {(resolved) => readTitle(resolved)}
+        </OptimizedEntry>,
+        optimization,
+      )
+      const target = getRequiredElement(view.container, '[data-ctfl-loading-layout-target]')
+      expect(getWrapper(view.container).tagName).toBe(as.toUpperCase())
+      expect(target.tagName).toBe(tagName)
+      expect(target.style.display).toBe(display)
+      expect(target.style.visibility).toBe('hidden')
+      expect(target.parentElement).toBe(getWrapper(view.container))
+      await view.unmount()
+    },
+  )
+
+  it('hides the wrapper itself while loading when loadingAs is false', async () => {
+    const { optimization } = createRuntime((entry, selectedOptimizations) => {
+      if (!selectedOptimizations?.length) return { entry }
+      return { entry: variantA, selectedOptimization: selectedOptimizations[0] }
+    })
+
+    const view = await renderComponent(
+      <OptimizedEntry baselineEntry={optimizedBaseline} as="tbody" loadingAs={false}>
+        {(resolved) => readTitle(resolved)}
+      </OptimizedEntry>,
+      optimization,
+    )
+    const wrapper = getRequiredElement(view.container, '[data-ctfl-loading-layout-target]')
+
+    expect(wrapper).toBe(getWrapper(view.container))
+    expect(wrapper.tagName).toBe('TBODY')
+    expect(wrapper.style.visibility).toBe('hidden')
+    await view.unmount()
   })
 
   it('renders visible resolved content during SSR when the runtime is ready', () => {

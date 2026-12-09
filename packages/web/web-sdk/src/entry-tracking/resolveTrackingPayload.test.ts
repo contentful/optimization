@@ -43,6 +43,19 @@ describe('resolveTrackingPayload', () => {
     })
   })
 
+  it('calls function data each time a payload is resolved', () => {
+    const element = document.createElement('div')
+    let entryId = 'first'
+    const data = rs.fn(() => ({ entryId }))
+
+    expect(resolveTrackingPayload(data, element)?.componentId).toBe('first')
+
+    entryId = 'second'
+
+    expect(resolveTrackingPayload(data, element)?.componentId).toBe('second')
+    expect(data).toHaveBeenCalledTimes(2)
+  })
+
   it('falls back to dataset when explicit data is invalid', () => {
     const element = document.createElement('div')
     element.dataset.ctflEntryId = 'entry-from-dataset'

@@ -46,6 +46,7 @@ import {
 } from './handoff'
 import { configureNextjsServerOptimization, type OptimizationNodeConfig } from './server'
 import {
+  getContextTracking,
   renderOptimizedEntryOnServer,
   resolveOptimizedEntryChildren,
   toServerOptimizedEntryChildren,
@@ -345,6 +346,7 @@ export function bindNextjsAppRouterServerOptimization(
       resolvedData,
       selectedOptimization: resolvedData.selectedOptimization,
       selectedOptimizations: handoffState?.selectedOptimizations,
+      ...getContextTracking(serverEntryProps, baselineEntry, resolvedData),
     }
     const testAttributes =
       dataTestId === undefined && testId === undefined

@@ -2,6 +2,7 @@ import { CAN_ADD_LISTENERS } from '../../../constants'
 import {
   collectAffectedDisplayContentsStates,
   syncDisplayContentsMutationObserver,
+  syncDisplayContentsResizeListener,
   syncVirtualMeasurementListeners,
 } from './displayContentsViewLifecycle'
 import {
@@ -44,6 +45,7 @@ class ElementViewSourceController {
   private readonly displayContentsStates = new Set<ElementState>()
   private readonly virtualStates = new Set<ElementState>()
   private cleanupVirtualListeners?: () => void
+  private cleanupResizeListener?: () => void
   private mutationObserver?: MutationObserver
   private virtualMeasureTask: ScheduledTask | null = null
 
@@ -121,6 +123,8 @@ class ElementViewSourceController {
     this.mutationObserver = undefined
     this.cleanupVirtualListeners?.()
     this.cleanupVirtualListeners = undefined
+    this.cleanupResizeListener?.()
+    this.cleanupResizeListener = undefined
   }
 
   private removeSource(state: ElementState): void {
@@ -139,9 +143,13 @@ class ElementViewSourceController {
     if (!states) {
       states = new Set<ElementState>()
       this.targetStates.set(target, states)
-      this.io.observe(target)
+    } else {
+      // IntersectionObserver only reports an initial entry on the first `observe`. Re-observe so a
+      // state joining an already-observed target (such as a nested entry) gets current visibility.
+      this.io.unobserve(target)
     }
 
+    this.io.observe(target)
     states.add(state)
   }
 
@@ -235,7 +243,20 @@ class ElementViewSourceController {
     })
   }
 
+  private onResize(): void {
+    // Copy first: `apply` re-adds states to the set it is being iterated from.
+    Array.from(this.displayContentsStates).forEach((state) => {
+      this.apply(state, true)
+    })
+  }
+
   private syncVirtualListeners(): void {
+    this.cleanupResizeListener = syncDisplayContentsResizeListener(
+      this.cleanupResizeListener,
+      this.displayContentsStates.size > 0,
+      this.onResize.bind(this),
+    )
+
     this.cleanupVirtualListeners = syncVirtualMeasurementListeners(
       this.cleanupVirtualListeners,
       this.virtualStates.size > 0,

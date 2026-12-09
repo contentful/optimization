@@ -50,9 +50,6 @@ export const getElementDisplay = (element: Element): string =>
 export const isDisplayContentsElement = (element: Element): boolean =>
   getElementDisplay(element) === 'contents'
 
-const isNestedEntryElement = (element: Element): boolean =>
-  element.hasAttribute('data-ctfl-entry-id')
-
 const hasVisibleText = (node: ChildNode): boolean =>
   node.nodeType === Node.TEXT_NODE && !!node.textContent?.trim()
 
@@ -68,7 +65,6 @@ const collectRenderedTargets = (element: Element): RenderedTargets => {
       }
 
       if (!(node instanceof Element)) return
-      if (isNestedEntryElement(node)) return
 
       const display = getElementDisplay(node)
       if (display === 'none') return

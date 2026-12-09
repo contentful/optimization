@@ -381,4 +381,32 @@ describe('EntryClickTracker', () => {
 
     cleanup()
   })
+
+  it('counts clicks on a manually registered non-semantic element only when clickable is set, until cleared', () => {
+    const plain = document.createElement('div')
+    const clickable = document.createElement('div')
+    document.body.append(plain, clickable)
+
+    const { core, trackClick } = createCore()
+    const { cleanup, tracker } = createEntryTrackingHarness(createEntryClickDetector(core))
+
+    tracker.start()
+    tracker.enableElement(plain, { data: { entryId: 'plain-entry' } })
+    tracker.enableElement(clickable, { data: { entryId: 'clickable-entry' }, clickable: true })
+
+    plain.click()
+    expect(trackClick).not.toHaveBeenCalled()
+
+    clickable.click()
+    expect(trackClick).toHaveBeenCalledTimes(1)
+    expect(trackClick).toHaveBeenCalledWith(
+      expect.objectContaining({ componentId: 'clickable-entry' }),
+    )
+
+    tracker.clearElement(clickable)
+    clickable.click()
+    expect(trackClick).toHaveBeenCalledTimes(1)
+
+    cleanup()
+  })
 })

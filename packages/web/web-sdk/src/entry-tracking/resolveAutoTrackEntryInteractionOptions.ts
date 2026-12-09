@@ -7,9 +7,18 @@ export interface EntryClickInteractionElementOptions {
    *
    * @remarks
    * When present and valid, this value takes precedence over `data-ctfl-*`
-   * dataset attributes on the element.
+   * dataset attributes on the element. May be a function returning the data; it is called each
+   * time an event payload is built, so it can supply current values.
    */
   readonly data?: unknown
+  /**
+   * Whether clicks inside this element count as clickable without a semantic clickable ancestor.
+   *
+   * @remarks
+   * Equivalent to `data-ctfl-clickable="true"` for elements registered through
+   * `tracking.enableElement('clicks', ...)`.
+   */
+  readonly clickable?: boolean
 }
 
 /**
@@ -26,7 +35,10 @@ export interface EntryViewInteractionStartOptions {
  * Per-element options for view interaction tracking.
  */
 export interface EntryViewInteractionElementOptions {
-  /** Arbitrary data to pass through to the callback for this element. */
+  /**
+   * Entry metadata for this element. May be a function returning the data, called each time an
+   * event payload is built.
+   */
   readonly data?: unknown
 }
 
@@ -34,7 +46,10 @@ export interface EntryViewInteractionElementOptions {
  * Per-element options for hover interaction tracking.
  */
 export interface EntryHoverInteractionElementOptions {
-  /** Arbitrary data to pass through to the callback for this element. */
+  /**
+   * Entry metadata for this element. May be a function returning the data, called each time an
+   * event payload is built.
+   */
   readonly data?: unknown
 }
 

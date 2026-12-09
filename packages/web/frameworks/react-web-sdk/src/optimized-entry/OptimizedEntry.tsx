@@ -4,29 +4,27 @@ import type {
   OptimizedEntryMetadata,
 } from '@contentful/optimization-web/core-sdk'
 import {
-  OPTIMIZED_ENTRY_HOST_DISPLAY,
   createOptimizedEntryLoadingEntry,
-  resolveOptimizedEntryNestingState,
+  OPTIMIZED_ENTRY_HOST_DISPLAY,
+  type OptimizedEntryTrackingAttributes,
 } from '@contentful/optimization-web/presentation'
 import type { ChainModifiers, Entry, EntrySkeletonType, LocaleCode } from 'contentful'
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  type JSX,
-  type ReactNode,
-} from 'react'
+import { createElement, useEffect, useMemo, type JSX, type ReactNode } from 'react'
 import { useOptimization } from '../hooks/useOptimization'
-import { createScopedLogger } from '../logger'
+import {
+  DEFAULT_WRAPPER_ELEMENT,
+  OptimizedEntryNestingContext,
+  useDuplicateBaselineGuard,
+} from './optimizedEntryGuards'
 import {
   resolveChildren,
   resolveErrorFallback,
   resolveLoadingFallback,
+  resolveLoadingLayoutTarget,
   resolveLoadingLayoutTargetStyle,
   type ErrorFallback,
   type LoadingFallback,
+  type LoadingLayoutTarget,
   type OptimizedEntryChildren,
   type OptimizedEntryRenderContext as OptimizedEntryRenderContextType,
   type RenderProp,
@@ -37,6 +35,7 @@ import {
   useOptimizedEntrySnapshot,
   type UseOptimizedEntryParams,
 } from './useOptimizedEntry'
+import { useTrackingRef } from './useTrackingRef'
 
 export type OptimizedEntryLoadingFallback = LoadingFallback
 export type OptimizedEntryErrorFallback = ErrorFallback
@@ -72,10 +71,36 @@ interface OptimizedEntrySharedProps<
    */
   liveUpdates?: boolean
   /**
-   * Wrapper element used to mount tracking attributes.
+   * Wrapper element used to mount tracking attributes. Accepts any intrinsic HTML or SVG element
+   * name that can have children, such as `section` or `li`. Void elements such as `img` or `input`
+   * are rejected by the type. For hosts that reject the loading `div` or `span`, such as `ul`,
+   * `table`, or `select`, set `loadingAs`.
+   * Pair semantic or structural elements such as `li`, `ul`, `nav`, table parts, or headings with
+   * `displayContents={false}` so they keep their default display and semantics.
    * Defaults to `div`.
+   *
+   * Pass `false` to render no wrapper element. The render prop then receives
+   * `trackingAttributes`, which you spread onto the element that should be tracked. Without a
+   * wrapper there is no element to hide while loading, so the baseline is withheld until the
+   * baseline reveal timeout elapses and only `loadingFallback` renders before then. An empty
+   * variant renders nothing and is not tracked. `displayContents` and `testId` have no effect.
    */
-  as?: OptimizedEntryWrapperElement
+  as?: OptimizedEntryWrapperElement | false
+  /**
+   * Element that hides the content while loading, the loading counterpart of `as`. When omitted,
+   * a `span` is used inside inline and phrasing-only wrappers and a `div` otherwise. Pass an
+   * element name that is valid inside `as`, such as `li` inside `ul`, or `false` to render no
+   * nested element and hide the wrapper itself.
+   */
+  loadingAs?: OptimizedEntryWrapperElement | false
+  /**
+   * Whether the wrapper is rendered with `display: contents` so it adds no layout box.
+   * Set to `false` to leave the wrapper's display to your own styles, for example when the wrapper
+   * must be a real box or a semantic element that should keep its default layout, such as
+   * when `as` is `li`, `ul`, `nav`, a table part, or a heading.
+   * Defaults to `true`.
+   */
+  displayContents?: boolean
   /**
    * Optional test id prop.
    */
@@ -200,34 +225,6 @@ function toImplementationProps(
   return props
 }
 
-const WRAPPER_STYLE = Object.freeze({ display: OPTIMIZED_ENTRY_HOST_DISPLAY })
-const OptimizedEntryNestingContext = createContext<ReadonlySet<string> | null>(null)
-const logger = createScopedLogger('React:OptimizedEntry')
-
-interface OptimizedEntryFrameProps {
-  readonly children: ReactNode
-  readonly currentAndAncestorBaselineIds: ReadonlySet<string>
-  readonly dataTestId: string | undefined
-  readonly hostAttributes?: Record<string, string | number | boolean | undefined>
-  readonly Wrapper: OptimizedEntryWrapperElement
-}
-
-function OptimizedEntryFrame({
-  children,
-  currentAndAncestorBaselineIds,
-  dataTestId,
-  hostAttributes,
-  Wrapper,
-}: OptimizedEntryFrameProps): JSX.Element {
-  return (
-    <OptimizedEntryNestingContext.Provider value={currentAndAncestorBaselineIds}>
-      <Wrapper style={WRAPPER_STYLE} data-testid={dataTestId} {...hostAttributes}>
-        {children}
-      </Wrapper>
-    </OptimizedEntryNestingContext.Provider>
-  )
-}
-
 function hasBaselineEntry(
   entryProps: OptimizedEntrySourceProps,
 ): entryProps is Extract<OptimizedEntrySourceProps, { baselineEntry: Entry }> {
@@ -256,6 +253,94 @@ function resolveEntrySource(
   }
 }
 
+const CONTENTS_WRAPPER_STYLE = Object.freeze({ display: OPTIMIZED_ENTRY_HOST_DISPLAY })
+
+interface OptimizedEntryFrameProps {
+  readonly children: ReactNode
+  readonly currentAndAncestorBaselineIds: ReadonlySet<string>
+  readonly dataTestId: string | undefined
+  readonly displayContents: boolean
+  readonly hostAttributes?: Record<string, string | number | boolean | undefined>
+  /** When set, the wrapper itself is the loading layout target and receives this visibility. */
+  readonly loadingVisibility?: 'hidden' | 'visible'
+  /** When `undefined`, no element is rendered and only the nesting context wraps the children. */
+  readonly Wrapper: WrapperElement | undefined
+}
+
+function OptimizedEntryFrame({
+  children,
+  currentAndAncestorBaselineIds,
+  dataTestId,
+  displayContents,
+  hostAttributes,
+  loadingVisibility,
+  Wrapper,
+}: OptimizedEntryFrameProps): JSX.Element {
+  if (Wrapper === undefined) {
+    return (
+      <OptimizedEntryNestingContext.Provider value={currentAndAncestorBaselineIds}>
+        {children}
+      </OptimizedEntryNestingContext.Provider>
+    )
+  }
+
+  const isLoadingLayoutTarget = loadingVisibility !== undefined
+  const style = {
+    ...(displayContents ? CONTENTS_WRAPPER_STYLE : undefined),
+    visibility: loadingVisibility === 'hidden' ? 'hidden' : undefined,
+  }
+
+  return (
+    <OptimizedEntryNestingContext.Provider value={currentAndAncestorBaselineIds}>
+      {createElement(
+        Wrapper,
+        {
+          style,
+          'data-ctfl-loading-layout-target': isLoadingLayoutTarget ? 'true' : undefined,
+          'data-testid': dataTestId,
+          ...hostAttributes,
+        },
+        children,
+      )}
+    </OptimizedEntryNestingContext.Provider>
+  )
+}
+
+interface LoadingFrameOptions {
+  readonly content: ReactNode
+  readonly frameProps: Omit<OptimizedEntryFrameProps, 'children'>
+  readonly isHidden: boolean
+  readonly loadingTarget: LoadingLayoutTarget | undefined
+}
+
+function renderLoadingFrame({
+  content,
+  frameProps,
+  isHidden,
+  loadingTarget,
+}: LoadingFrameOptions): JSX.Element {
+  if (loadingTarget === undefined) {
+    return (
+      <OptimizedEntryFrame {...frameProps} loadingVisibility={isHidden ? 'hidden' : 'visible'}>
+        {content}
+      </OptimizedEntryFrame>
+    )
+  }
+
+  return (
+    <OptimizedEntryFrame {...frameProps}>
+      {createElement(
+        loadingTarget.element,
+        {
+          'data-ctfl-loading-layout-target': 'true',
+          style: resolveLoadingLayoutTargetStyle(loadingTarget.display, isHidden),
+        },
+        content,
+      )}
+    </OptimizedEntryFrame>
+  )
+}
+
 function renderErrorFallback(
   errorFallback: OptimizedEntryErrorFallback | undefined,
   error: Error,
@@ -270,16 +355,13 @@ function renderErrorFallback(
   return <OptimizedEntryFrame {...frameProps}>{errorContent}</OptimizedEntryFrame>
 }
 
-function getTargetDisplay(wrapper: OptimizedEntryWrapperElement): 'block' | 'inline' {
-  return wrapper === 'span' ? 'inline' : 'block'
-}
-
 interface OptimizedEntryBodyProps {
-  readonly Wrapper: OptimizedEntryWrapperElement
+  readonly Wrapper: OptimizedEntryWrapperElement | undefined
   readonly baselineEntry: Entry
   readonly children: OptimizedEntryChildren
   readonly currentAndAncestorBaselineIds: ReadonlySet<string>
   readonly dataTestId: string | undefined
+  readonly displayContents: boolean
   readonly error: Error | undefined
   readonly errorFallback: OptimizedEntryErrorFallback | undefined
   readonly hasCustomLoadingFallback: boolean
@@ -288,7 +370,7 @@ interface OptimizedEntryBodyProps {
   readonly managedEntry: Entry | undefined
   readonly renderContext: OptimizedEntryRenderContext
   readonly snapshot: ReturnType<typeof useOptimizedEntrySnapshot>
-  readonly targetDisplay: 'block' | 'inline'
+  readonly loadingTarget: LoadingLayoutTarget | undefined
 }
 
 function renderOptimizedEntryBody({
@@ -297,6 +379,7 @@ function renderOptimizedEntryBody({
   children,
   currentAndAncestorBaselineIds,
   dataTestId,
+  displayContents,
   error,
   errorFallback,
   hasCustomLoadingFallback,
@@ -304,8 +387,8 @@ function renderOptimizedEntryBody({
   loadingFallback,
   managedEntry,
   renderContext,
+  loadingTarget,
   snapshot,
-  targetDisplay,
 }: OptimizedEntryBodyProps): JSX.Element | null {
   if (hasDuplicateBaselineAncestor) {
     return null
@@ -314,6 +397,7 @@ function renderOptimizedEntryBody({
   const frameProps = {
     currentAndAncestorBaselineIds,
     dataTestId,
+    displayContents,
     Wrapper,
   }
 
@@ -326,41 +410,31 @@ function renderOptimizedEntryBody({
     : undefined
 
   if (!managedEntry) {
-    const loadingLayoutTargetStyle = resolveLoadingLayoutTargetStyle(targetDisplay, false)
-
-    return (
-      <OptimizedEntryFrame {...frameProps}>
-        <Wrapper data-ctfl-loading-layout-target="true" style={loadingLayoutTargetStyle}>
-          {resolvedLoadingFallback}
-        </Wrapper>
-      </OptimizedEntryFrame>
-    )
+    return renderLoadingFrame({
+      content: resolvedLoadingFallback,
+      frameProps,
+      isHidden: false,
+      loadingTarget,
+    })
   }
 
   const { entry, hostAttributes, isEmptyVariant, loadingPresentation } = snapshot
-  const {
-    hideLoadingLayoutTarget,
-    shouldRenderBaselineWhileLoading,
-    showLoadingFallback,
-    targetDisplay: loadingTargetDisplay,
-  } = loadingPresentation
-  const loadingContent = shouldRenderBaselineWhileLoading
+  const { hideLoadingLayoutTarget, shouldRenderBaselineWhileLoading, showLoadingFallback } =
+    loadingPresentation
+  // Without a wrapper there is no element to hide, so a baseline that would be hidden is withheld.
+  const canShowBaselineWhileLoading =
+    shouldRenderBaselineWhileLoading && (Wrapper !== undefined || !hideLoadingLayoutTarget)
+  const loadingContent = canShowBaselineWhileLoading
     ? resolveChildren(children, baselineEntry, renderContext)
     : resolvedLoadingFallback
 
   if (showLoadingFallback) {
-    const loadingLayoutTargetStyle = resolveLoadingLayoutTargetStyle(
-      loadingTargetDisplay,
-      hideLoadingLayoutTarget,
-    )
-
-    return (
-      <OptimizedEntryFrame {...frameProps}>
-        <Wrapper data-ctfl-loading-layout-target="true" style={loadingLayoutTargetStyle}>
-          {loadingContent}
-        </Wrapper>
-      </OptimizedEntryFrame>
-    )
+    return renderLoadingFrame({
+      content: loadingContent,
+      frameProps,
+      isHidden: hideLoadingLayoutTarget,
+      loadingTarget,
+    })
   }
 
   return (
@@ -370,40 +444,14 @@ function renderOptimizedEntryBody({
   )
 }
 
+const NO_TRACKING_ATTRIBUTES: OptimizedEntryTrackingAttributes = Object.freeze({})
+
 function shouldNotifyEntryResolved(
   managedEntry: Entry | undefined,
   hasDuplicateBaselineAncestor: boolean,
   isResolved: boolean,
 ): boolean {
   return managedEntry !== undefined && !hasDuplicateBaselineAncestor && isResolved
-}
-
-function useDuplicateBaselineGuard(baselineEntryId: string): {
-  currentAndAncestorBaselineIds: ReadonlySet<string>
-  hasDuplicateBaselineAncestor: boolean
-} {
-  const ancestorBaselineIds = useContext(OptimizedEntryNestingContext)
-  const warnedDuplicateBaselineId = useRef(false)
-  const { currentAndAncestorBaselineIds, hasDuplicateBaselineAncestor } = useMemo(
-    () => resolveOptimizedEntryNestingState(baselineEntryId, ancestorBaselineIds),
-    [ancestorBaselineIds, baselineEntryId],
-  )
-
-  useEffect(() => {
-    if (!hasDuplicateBaselineAncestor || warnedDuplicateBaselineId.current) {
-      return
-    }
-
-    if (process.env.NODE_ENV !== 'production') {
-      logger.warn(
-        `[OptimizedEntry] Nested component with baseline entry ID "${baselineEntryId}" is blocked.`,
-      )
-    }
-
-    warnedDuplicateBaselineId.current = true
-  }, [baselineEntryId, hasDuplicateBaselineAncestor])
-
-  return { currentAndAncestorBaselineIds, hasDuplicateBaselineAncestor }
 }
 
 export function OptimizedEntry<
@@ -420,7 +468,9 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
   const {
     children,
     liveUpdates,
-    as = 'div',
+    as: requestedWrapper = DEFAULT_WRAPPER_ELEMENT,
+    displayContents = true,
+    loadingAs,
     testId,
     'data-testid': dataTestIdProp,
     loadingFallback,
@@ -433,6 +483,7 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
     trackViews,
     ...entryProps
   } = toImplementationProps(props)
+  const as = requestedWrapper === false ? undefined : requestedWrapper
   const sdk = useOptimization()
   const { entryId, managedEntryParams } = resolveEntrySource(entryProps, liveUpdates, onEntryError)
   const managedEntry = useManagedBaselineEntry(managedEntryParams)
@@ -447,25 +498,37 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
   const { currentAndAncestorBaselineIds, hasDuplicateBaselineAncestor } =
     useDuplicateBaselineGuard(baselineEntryId)
   const hasCustomLoadingFallback = loadingFallback !== undefined
-  const targetDisplay = getTargetDisplay(as)
+  const loadingTarget = resolveLoadingLayoutTarget(as, loadingAs)
   const snapshot = useOptimizedEntrySnapshot({
     baselineEntry,
     clickable,
     hasCustomLoadingFallback,
     liveUpdates,
-    targetDisplay,
+    targetDisplay: loadingTarget?.display,
     trackClicks,
     trackHovers,
     trackViews,
   })
   const { metadata } = snapshot
+  // Without a wrapper the consumer's element is the tracking target; with one, the wrapper is.
+  const trackingRef = useTrackingRef({
+    clickable,
+    isEnabled:
+      as === undefined && shouldNotifyEntryResolved(managedEntry.entry, false, snapshot.isResolved),
+    snapshot,
+    trackClicks,
+    trackHovers,
+    trackViews,
+  })
   const renderContext = useMemo<OptimizedEntryRenderContext>(
     () => ({
       ...metadata,
       getMergeTagValue: (embeddedEntryNodeTarget, profile) =>
         sdk.getMergeTagValue(embeddedEntryNodeTarget, profile),
+      trackingAttributes: as === undefined ? snapshot.hostAttributes : NO_TRACKING_ATTRIBUTES,
+      trackingRef,
     }),
-    [metadata, sdk],
+    [as, metadata, sdk, snapshot.hostAttributes, trackingRef],
   )
 
   useEffect(() => {
@@ -492,6 +555,7 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
     children,
     currentAndAncestorBaselineIds,
     dataTestId: dataTestIdProp ?? testId,
+    displayContents,
     error: managedEntry.error,
     errorFallback,
     hasCustomLoadingFallback,
@@ -499,8 +563,8 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
     loadingFallback,
     managedEntry: managedEntry.entry,
     renderContext,
+    loadingTarget,
     snapshot,
-    targetDisplay,
   })
 }
 

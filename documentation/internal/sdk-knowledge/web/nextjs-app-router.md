@@ -188,7 +188,7 @@ source: `nextjs-sdk#app-router-server.tsx#bindNextjsAppRouterServerOptimization`
   changing runtime variant choice. Shared modeling and narrowing behavior: see
   [`../shared/concepts.md`](../shared/concepts.md#entry-resolution). Double-wrapping the same baseline
   id renders `null` plus a development warning.
-  source: `nextjs-sdk#bound-component-types.ts#NextjsBoundOptimizedEntryComponent`; `nextjs-sdk#server.tsx#ServerOptimizedEntry`; `core-sdk#OptimizedEntryMetadata.ts#OptimizedEntryMetadata`; `react-web-sdk#optimized-entry/OptimizedEntry.tsx#useDuplicateBaselineGuard`
+  source: `nextjs-sdk#bound-component-types.ts#NextjsBoundOptimizedEntryComponent`; `nextjs-sdk#server.tsx#ServerOptimizedEntry`; `core-sdk#OptimizedEntryMetadata.ts#OptimizedEntryMetadata`; `react-web-sdk#optimized-entry/optimizedEntryGuards.ts#useDuplicateBaselineGuard`
 - Bound App Router `OptimizedEntry` and standalone `ServerOptimizedEntry` retain their server-rendered
   host and tracking attributes for an empty result while omitting consumer content. The bound render
   prop is not invoked; an absent empty-variant flag renders normally.

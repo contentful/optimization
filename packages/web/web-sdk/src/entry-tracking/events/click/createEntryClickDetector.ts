@@ -37,6 +37,7 @@ interface TrackedEntryState {
   overrideEnabled?: boolean
   attributeOverrideEnabled?: boolean
   overrideData: unknown
+  overrideClickable?: boolean
 }
 
 function isTrackedEntryState(
@@ -88,6 +89,10 @@ export function createEntryClickDetector(
    *
    * @internal
    */
+  // Manual registrations can mark their element clickable without the data attribute.
+  const isManuallyClickable = (element: Element | undefined): boolean =>
+    element !== undefined && trackedEntries.get(element)?.overrideClickable === true
+
   const resolveClickContext = (
     eventTarget: Element,
   ): { trackedEntryElement?: Element; hasClickablePath: boolean } => {
@@ -108,9 +113,7 @@ export function createEntryClickDetector(
         hasOnclickPropertyPath = hasOnclickPropertyHandler(current)
       }
 
-      const hasClickablePath = hasClickableSelectorPath || hasOnclickPropertyPath
-
-      if (trackedEntryElement && hasClickablePath) {
+      if (trackedEntryElement && (hasClickableSelectorPath || hasOnclickPropertyPath)) {
         break
       }
 
@@ -118,11 +121,13 @@ export function createEntryClickDetector(
       current = parentElement
     }
 
-    const hasClickablePath = hasClickableSelectorPath || hasOnclickPropertyPath
-
     return {
       trackedEntryElement,
-      hasClickablePath,
+      hasClickablePath: [
+        hasClickableSelectorPath,
+        hasOnclickPropertyPath,
+        isManuallyClickable(trackedEntryElement),
+      ].some(Boolean),
     }
   }
 
@@ -202,6 +207,7 @@ export function createEntryClickDetector(
       const state = trackedEntries.get(element) ?? createDefaultTrackedEntryState()
       state.overrideEnabled = true
       state.overrideData = options?.data
+      state.overrideClickable = options?.clickable
       trackedEntries.set(element, state)
     },
     disableElement: (element): void => {
@@ -210,6 +216,7 @@ export function createEntryClickDetector(
       const nextState = state ?? createDefaultTrackedEntryState()
       nextState.overrideEnabled = false
       nextState.overrideData = undefined
+      nextState.overrideClickable = undefined
       trackedEntries.set(element, nextState)
     },
     clearElement: (element): void => {
@@ -219,6 +226,7 @@ export function createEntryClickDetector(
 
       state.overrideEnabled = undefined
       state.overrideData = undefined
+      state.overrideClickable = undefined
 
       if (state.auto) return
 

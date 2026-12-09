@@ -47,6 +47,9 @@ function getPresentationCandidate(snapshot: OptimizedEntrySnapshot): string {
 async function renderHook(params: {
   baselineEntry: ReturnType<typeof makeEntry>
   liveUpdates?: boolean
+  hasCustomLoadingFallback?: boolean
+  targetDisplay?: 'block' | 'inline'
+  trackViews?: boolean
   optimization: OptimizationSdk
   liveUpdatesContext?: LiveUpdatesContextValue
   optimizationContext?: Partial<OptimizationContextValue>
@@ -54,6 +57,9 @@ async function renderHook(params: {
   const {
     baselineEntry,
     liveUpdates,
+    hasCustomLoadingFallback,
+    targetDisplay,
+    trackViews,
     optimization,
     liveUpdatesContext = defaultLiveUpdatesContext(),
     optimizationContext,
@@ -61,7 +67,13 @@ async function renderHook(params: {
   let captured: UseOptimizedEntryResult | undefined = undefined
 
   function Probe(): null {
-    captured = useOptimizedEntry({ baselineEntry, liveUpdates })
+    captured = useOptimizedEntry({
+      baselineEntry,
+      hasCustomLoadingFallback,
+      liveUpdates,
+      targetDisplay,
+      trackViews,
+    })
     return null
   }
 
@@ -551,6 +563,31 @@ describe('useOptimizedEntry', () => {
     await rendered.unmount()
   })
 
+  it('returns loading presentation that follows the custom fallback and target display', async () => {
+    const baselineEntry = makeOptimizableEntry('4ib0hsHWoSOnCVdDkizE8d')
+    const { optimization } = createRuntime((entry) => ({ entry }))
+    const withoutFallback = await renderHook({ baselineEntry, optimization })
+    const withFallback = await renderHook({
+      baselineEntry,
+      hasCustomLoadingFallback: true,
+      optimization,
+      targetDisplay: 'inline',
+    })
+
+    expect(withoutFallback.getResult().loadingPresentation).toMatchObject({
+      showLoadingFallback: true,
+      shouldRenderBaselineWhileLoading: true,
+    })
+    expect(withFallback.getResult().loadingPresentation).toMatchObject({
+      showLoadingFallback: true,
+      shouldRenderBaselineWhileLoading: false,
+      targetDisplay: 'inline',
+    })
+
+    await withoutFallback.unmount()
+    await withFallback.unmount()
+  })
+
   it('returns resolved variant data once selectedOptimizations are available', async () => {
     const baselineEntry = makeOptimizableEntry('4ib0hsHWoSOnCVdDkizE8d')
     const variantEntry = makeEntry('4k6ZyFQnR2POY5IJLLlJRb')
@@ -587,6 +624,38 @@ describe('useOptimizedEntry', () => {
       },
       canOptimize: true,
       selectedOptimizations: variantState,
+    })
+
+    await rendered.unmount()
+  })
+
+  it('returns tracking attributes only once the entry is resolved', async () => {
+    const baselineEntry = makeOptimizableEntry('4ib0hsHWoSOnCVdDkizE8d')
+    const variantEntry = makeEntry('4k6ZyFQnR2POY5IJLLlJRb')
+    const variantState: SelectedOptimizationArray = [
+      {
+        experienceId: '6IueRX1pS3iMJncbhUQTba',
+        sticky: true,
+        variantIndex: 1,
+        variants: { '4ib0hsHWoSOnCVdDkizE8d': '4k6ZyFQnR2POY5IJLLlJRb' },
+      },
+    ]
+    const { emit, optimization } = createRuntime((entry, selectedOptimizations) => ({
+      entry: selectedOptimizations ? variantEntry : entry,
+      optimizationContextId: selectedOptimizations ? 'ctx-1' : undefined,
+      selectedOptimization: selectedOptimizations?.[0],
+    }))
+    const rendered = await renderHook({ baselineEntry, optimization, trackViews: false })
+
+    expect(rendered.getResult().trackingAttributes).toEqual({})
+    expect(rendered.getResult().isEmptyVariant).toBe(false)
+
+    await emit(variantState)
+
+    expect(rendered.getResult().trackingAttributes).toMatchObject({
+      'data-ctfl-entry-id': '4k6ZyFQnR2POY5IJLLlJRb',
+      'data-ctfl-baseline-id': '4ib0hsHWoSOnCVdDkizE8d',
+      'data-ctfl-track-views': false,
     })
 
     await rendered.unmount()

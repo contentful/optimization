@@ -654,9 +654,89 @@ Two more facts hold everywhere:
   _different_ baseline ids are fine.
 - **`OptimizedEntry` wraps content in a layout-neutral element** with `display: contents` by
   default, so it does not affect layout. Use the `as` prop when the wrapper must be a specific
-  element; it accepts only `'div'` or `'span'` (default `'div'`), so it cannot be an arbitrary
-  element such as `'section'`. It also accepts plain node children when the markup does not need the
-  resolved entry; the wrapper still resolves metadata and emits tracking attributes.
+  element; it accepts any intrinsic element name (default `'div'`), such as `'section'` or `'li'`.
+  Void elements such as `'img'` or `'input'` are rejected by the type; an untyped caller that passes
+  one still gets a `div` and a logged warning in every environment.
+  - **Pair semantic or structural elements with `displayContents={false}`.** `display: contents`
+    removes the element's own box, which can drop list, table, or heading behavior from layout and,
+    in some browsers, from the accessibility tree. When you choose `as` for its semantics, such as
+    `'li'`, `'ul'`, `'nav'`, table parts, or headings, also pass `displayContents={false}` so the
+    element keeps its default display. Keep the default for plain `div` or `span` wrappers.
+  - While loading, the SDK renders a neutral `div` or `span` inside the wrapper to reserve layout,
+    chosen by the wrapper's content model. For wrappers that cannot contain either, such as `'ul'`,
+    `'table'`, or `'select'`, set `loadingAs` to a valid child element (for example
+    `as="ul" loadingAs="li"`), or pass `loadingAs={false}` to hide the wrapper itself instead.
+  - **Pass `as={false}` when no wrapper element is appropriate.** The render prop's context then
+    includes `trackingAttributes`; spread them onto the element you render. There is no element to
+    hide while loading, so the baseline is withheld until the 5-second reveal timeout and only
+    `loadingFallback` renders before then. An empty variant renders nothing and is not tracked.
+    `trackingAttributes` is empty when a wrapper is present, so it never double-tracks.
+    `useOptimizedEntry` returns `trackingAttributes` and `isEmptyVariant` for analytics-only use.
+  - **Use `trackingRef` to avoid data attributes.** The render context (with `as={false}`) and
+    `useOptimizedEntry` both provide `trackingRef`; set it as the `ref` of the element you render.
+    It registers views, clicks, and hovers through `tracking.enableElement(...)` and clears them on
+    unmount. Each interaction is tracked unless its `trackViews`, `trackClicks`, or `trackHovers`
+    option is `false`, regardless of automatic tracking settings. Pass `clickable` for a
+    non-semantic element. It does nothing during server rendering.
+  - `OptimizedEntry` also accepts plain node children when the markup does not need the resolved
+    entry; the wrapper still resolves metadata and emits tracking attributes.
+
+#### Render without a wrapper element
+
+Use these patterns when a wrapper element would break your markup, such as a third-party layout
+component that inspects its direct children. `ProductCard`, `CardSkeleton`, and `Article` belong to
+your app. The component you render must forward `data-*` props to a DOM element when you spread
+`trackingAttributes` onto it.
+
+**Adapt this to your use case:** pass `as={false}` and spread the render context's
+`trackingAttributes` onto the element you render.
+
+```tsx
+<OptimizedEntry baselineEntry={entry} as={false} loadingFallback={<CardSkeleton />}>
+  {(resolvedEntry, { trackingAttributes }) => (
+    <article {...trackingAttributes}>
+      <ProductCard entry={resolvedEntry} />
+    </article>
+  )}
+</OptimizedEntry>
+```
+
+**Adapt this to your use case:** take `trackingRef` from the render context instead when you want to
+avoid `data-*` attributes. Set it as the `ref` of the element you render.
+
+```tsx
+<OptimizedEntry baselineEntry={entry} as={false} loadingFallback={<CardSkeleton />}>
+  {(resolvedEntry, { trackingRef }) => (
+    <article ref={trackingRef}>
+      <ProductCard entry={resolvedEntry} />
+    </article>
+  )}
+</OptimizedEntry>
+```
+
+**Adapt this to your use case:** call `useOptimizedEntry` from your own component for analytics-only
+tracking. The hook does not apply `OptimizedEntry`'s duplicate-baseline guard or loading-state
+layout handling, so you own both. Render nothing when `isEmptyVariant` is true.
+
+```tsx
+function Article({ baselineEntry }: { baselineEntry: Entry }) {
+  const { entry, isEmptyVariant, trackingRef } = useOptimizedEntry({ baselineEntry })
+
+  if (isEmptyVariant || !entry) return null
+
+  return (
+    <article ref={trackingRef}>
+      <ProductCard entry={entry} />
+    </article>
+  )
+}
+```
+
+Both `trackingAttributes` and `trackingRef` are empty or inert until the entry resolves, and
+`trackingRef` does nothing during server rendering. To build a fuller `OptimizedEntry` replacement,
+the package also exports `resolveLoadingFallback`, `resolveChildren`, `resolveErrorFallback`, and
+`useOptimizedEntrySnapshot`, and `useOptimizedEntry` returns `loadingPresentation`. See [Building your own `OptimizedEntry`](#building-your-own-optimizedentry)
+for a worked example.
 
 For the resolver contract, see
 [TypeScript content-model choices](../concepts/entry-personalization-and-variant-resolution.md#typescript-content-model-choices).
@@ -1398,6 +1478,86 @@ Configure these only after your privacy, analytics, and platform owners agree on
 
 Blocked events are not replayed when consent later changes. If the current route, flag, or entry
 state still qualifies after consent, the SDK can emit a fresh current-state event.
+
+### Building your own `OptimizedEntry`
+
+**Integration category:** Advanced or production-only
+
+Most apps never need this. `OptimizedEntry` with `as={false}`, or `useOptimizedEntry` with
+`trackingRef`, already covers rendering without a wrapper element (see
+[Render without a wrapper element](#render-without-a-wrapper-element)). Build your own component
+only when you need to own the render flow itself, such as a design-system component with its own
+loading and empty-variant behavior.
+
+`useOptimizedEntry` gives you everything a replacement needs: managed or manual entry sources,
+`error`, `isEmptyVariant`, `trackingRef` and `trackingAttributes`, and `loadingPresentation`, the
+SDK's loading decisions. Pass `hasCustomLoadingFallback` when you render your own fallback so those
+decisions account for it, and `targetDisplay` when the loading element is `'inline'`.
+`resolveLoadingFallback` turns a node or function fallback into a node.
+
+**Adapt this to your use case:** `ManagedCard` fetches an entry by ID, renders no wrapper element,
+and attaches `trackingRef` to the element it renders. `CardError`, `CardSkeleton`, and
+`ProductCard` belong to your app.
+
+```tsx
+import {
+  type OptimizedEntryLoadingFallback,
+  resolveLoadingFallback,
+  useOptimizedEntry,
+} from '@contentful/optimization-react-web'
+
+interface ManagedCardProps {
+  entryId: string
+  loadingFallback?: OptimizedEntryLoadingFallback
+}
+
+export function ManagedCard({ entryId, loadingFallback }: ManagedCardProps) {
+  const { entry, error, isEmptyVariant, loadingPresentation, trackingRef } = useOptimizedEntry({
+    entryId,
+    hasCustomLoadingFallback: loadingFallback !== undefined,
+  })
+
+  if (error) return <CardError message={error.message} />
+  if (!entry) return <>{resolveLoadingFallback(loadingFallback)}</>
+
+  if (loadingPresentation.showLoadingFallback) {
+    // With no wrapper element to hide, withhold a baseline that would be hidden.
+    return loadingPresentation.shouldRenderBaselineWhileLoading &&
+      !loadingPresentation.hideLoadingLayoutTarget ? (
+      <ProductCard entry={entry} />
+    ) : (
+      <>{resolveLoadingFallback(loadingFallback)}</>
+    )
+  }
+
+  return isEmptyVariant ? null : (
+    <article ref={trackingRef}>
+      <ProductCard entry={entry} />
+    </article>
+  )
+}
+```
+
+Use it like this:
+
+```tsx
+<ManagedCard entryId="4ib0hsHWoSOnCVdDkizE8d" loadingFallback={<CardSkeleton />} />
+```
+
+For an entry you fetched yourself, pass `baselineEntry` instead of `entryId`. To track with `data-*`
+attributes instead of the ref, spread `trackingAttributes` onto the element; use one or the other.
+
+`ManagedCard` deliberately leaves out parts of `OptimizedEntry`. Add them yourself if you need them:
+
+- **The duplicate-baseline guard.** `ManagedCard` does not apply the React-level guard that makes a
+  nested `OptimizedEntry` for the same baseline entry render nothing, so avoid rendering one
+  baseline entry twice.
+- **Loading layout handling.** `OptimizedEntry` reserves layout with a hidden placeholder element
+  while loading, and `ManagedCard` shows only the fallback.
+- **Merge tags and `onEntryResolved`.** The render context's `getMergeTagValue` and the
+  `onEntryResolved` callback are not available. Call `useOptimization().getMergeTagValue(...)` for
+  merge tags.
+- **The `loadingAs`, `displayContents`, and `testId` props**, which only apply to the wrapper.
 
 ## Production checks
 

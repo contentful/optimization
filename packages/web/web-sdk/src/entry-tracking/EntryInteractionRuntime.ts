@@ -1,5 +1,10 @@
 import { ENTRY_ID_ATTRIBUTE, ENTRY_SELECTOR, HAS_MUTATION_OBSERVER } from '../constants'
 import { safeCall, safeCallAsync } from '../lib/safeCall'
+import {
+  collectChildListMutation,
+  collectElements,
+  collectEntryAttributeMutation,
+} from './entryElementMutations'
 import type { EntryInteractionDetector } from './EntryInteractionDetector'
 import {
   createEntryClickDetector,
@@ -59,68 +64,6 @@ interface EntryInteractionDetectorMap {
     EntryViewInteractionElementOptions
   >
   hovers: EntryInteractionDetector<undefined, EntryHoverInteractionElementOptions>
-}
-
-const isNode = (value: unknown): value is Node =>
-  typeof Node !== 'undefined' && value instanceof Node
-
-const isElement = (node: Node): node is Element =>
-  typeof Element !== 'undefined' && node instanceof Element
-
-const isDocumentFragment = (node: Node): node is DocumentFragment =>
-  typeof DocumentFragment !== 'undefined' && node instanceof DocumentFragment
-
-function collectElements(
-  nodes: ReadonlySet<Node>,
-  requireConnected: boolean,
-  target: Set<Element>,
-): void {
-  nodes.forEach((node) => {
-    if (isElement(node)) {
-      if (!requireConnected || node.isConnected) target.add(node)
-      node.querySelectorAll('*').forEach((element) => {
-        if (!requireConnected || element.isConnected) target.add(element)
-      })
-      return
-    }
-
-    if (!isDocumentFragment(node)) return
-
-    node.querySelectorAll('*').forEach((element) => {
-      if (!requireConnected || element.isConnected) target.add(element)
-    })
-  })
-}
-
-function collectEntryAttributeMutation(
-  record: MutationRecord,
-  addedNodes: Set<Node>,
-  removedNodes: Set<Node>,
-): boolean {
-  if (record.type !== 'attributes' || record.attributeName !== ENTRY_ID_ATTRIBUTE) return false
-
-  if (isNode(record.target)) {
-    removedNodes.add(record.target)
-    addedNodes.add(record.target)
-  }
-
-  return true
-}
-
-function collectChildListMutation(
-  record: MutationRecord,
-  addedNodes: Set<Node>,
-  removedNodes: Set<Node>,
-): void {
-  record.addedNodes.forEach((node) => {
-    if (removedNodes.delete(node)) return
-    addedNodes.add(node)
-  })
-
-  record.removedNodes.forEach((node) => {
-    if (addedNodes.delete(node)) return
-    removedNodes.add(node)
-  })
 }
 
 function hasSameBaselineTrackedAncestor(element: EntryElement): boolean {
@@ -216,8 +159,9 @@ export class EntryInteractionRuntime {
   }
 
   public reset(): void {
-    this.stopAllEntryInteractions()
-    this.clearAllElementOverrides()
+    // Stopping cancels pending callbacks from the previous profile. Auto-tracking settings and
+    // element overrides are consumer configuration, so they survive and restart immediately.
+    this.restartCurrentInteractions()
   }
 
   public destroy(): void {
@@ -376,6 +320,10 @@ export class EntryInteractionRuntime {
     collectElements(addedNodes, true, addedElements)
     this.removeEntryElements(removedElements)
     this.addEntryElements(addedElements)
+    ENTRY_INTERACTIONS.forEach((interaction) => {
+      if (this.dropRemovedOverrides(interaction, removedElements))
+        this.reconcileInteraction(interaction)
+    })
   }
 
   private addEntryElements(elements: Iterable<Element>): void {
@@ -484,6 +432,26 @@ export class EntryInteractionRuntime {
     }
 
     this.reconcileInteraction(interaction)
+  }
+
+  // Overrides hold strong element references, so drop elements removed from the document.
+  private dropRemovedOverrides(
+    interaction: EntryElementInteraction,
+    removed: Set<Element>,
+  ): boolean {
+    const overrides = this.getElementOverrides(interaction)
+    let dropped = false
+
+    for (const element of removed) {
+      if (element.isConnected || !overrides.delete(element)) continue
+
+      if (this.isInteractionRunning[interaction]) {
+        this.entryInteractionDetectors[interaction].clearElement?.(element)
+      }
+      dropped = true
+    }
+
+    return dropped
   }
 
   private clearAllElementOverrides(): void {

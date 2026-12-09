@@ -175,11 +175,27 @@ source: core-sdk#runtime/SnapshotRuntime.ts#SnapshotRuntime; core-sdk#runtime/Sn
   source: web-sdk#presentation/OptimizedEntryController.ts#BASELINE_REVEAL_TIMEOUT_MS; web-sdk#presentation/OptimizedEntryController.ts#OptimizedEntryController; web-sdk#presentation/OptimizedEntryLoadingPresentation.ts#resolveLoadingPresentation; react-web-sdk#optimized-entry/OptimizedEntry.tsx#OptimizedEntry; react-web-sdk#optimized-entry/useOptimizedEntry.ts#useOptimizedEntrySnapshot; react-web-sdk#context/OptimizationHydrationContext.tsx#useOptimizationHydrationMode
 - **Double-wrap:** nested `OptimizedEntry` sharing a baseline id returns `null` + dev-only warning
   (gated `NODE_ENV !== 'production'`); different baseline ids are fine.
-  source: react-web-sdk#optimized-entry/OptimizedEntry.tsx#useDuplicateBaselineGuard; web-sdk#presentation/OptimizedEntryController.ts#resolveOptimizedEntryNestingState
+  source: react-web-sdk#optimized-entry/optimizedEntryGuards.ts#useDuplicateBaselineGuard; web-sdk#presentation/OptimizedEntryController.ts#resolveOptimizedEntryNestingState
 - **Host element:** wraps in a layout-neutral element, `display: contents` by default
-  (`OPTIMIZED_ENTRY_HOST_DISPLAY = 'contents'`); `as` accepts only `'div'`/`'span'` (default
-  `'div'`). Plain-node children still emit tracking attributes.
-  source: react-web-sdk#optimized-entry/optimizedEntryUtils.ts#WrapperElement; react-web-sdk#optimized-entry/OptimizedEntry.tsx#OptimizedEntry; web-sdk#presentation/OptimizedEntryController.ts#OPTIMIZED_ENTRY_HOST_DISPLAY
+  (`OPTIMIZED_ENTRY_HOST_DISPLAY = 'contents'`); `as` accepts any non-void intrinsic element
+  name (default `'div'`; void elements are rejected by the type only); `displayContents={false}` omits the `display: contents` style (default
+  `true`; recommended with semantic or structural `as` such as `li`, `ul`, `nav`, table parts, headings). The loading layout target is a neutral element chosen by `as`'s content model (`span` for
+  inline and phrasing-only hosts, `div` otherwise, so hosts that reject both, such as lists and
+  tables, need `loadingAs`: an element name overrides the choice, `false` hides the wrapper itself). Plain-node children still emit tracking attributes.
+  `as={false}` renders no wrapper: the render context's `trackingAttributes` carries the host
+  attributes (empty when a wrapper is present or unresolved), a baseline that would be hidden is
+  withheld until the reveal timeout (`loadingFallback` renders before then), and an empty variant
+  renders nothing. `useOptimizedEntry` accepts `clickable`/`trackClicks`/`trackHovers`/`trackViews`
+  and `hasCustomLoadingFallback`/`targetDisplay` (forwarded to the snapshot), and returns
+  `trackingAttributes`, `isEmptyVariant`, `loadingPresentation`, and `trackingRef`. `trackingRef` (also in the
+  render context, a no-op unless `as={false}` and the entry is resolved) is a callback ref that calls
+  `tracking.enableElement` for views, clicks (with `clickable`), and hovers, defaulting each to on
+  unless its option is `false`, independent of automatic tracking settings, and calls
+  `tracking.clearElement` on detach. It is a no-op in the Next server renderer. For custom clones, the root also exports
+  `useOptimizedEntrySnapshot`, `resolveChildren`/`resolveLoadingFallback`/`resolveErrorFallback`, and
+  `OPTIMIZED_ENTRY_HOST_DISPLAY`, plus the `OptimizedEntryTrackingRef`, `OptimizedEntryTrackingAttributes`,
+  `OptimizedEntrySnapshot`, and `OptimizedEntryWrapperElement` types.
+  source: react-web-sdk#optimized-entry/useOptimizedEntry.ts#useOptimizedEntrySnapshot; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#resolveChildren; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#resolveLoadingLayoutTarget; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#WrapperElement; react-web-sdk#optimized-entry/OptimizedEntry.tsx#OptimizedEntry; web-sdk#presentation/OptimizedEntryController.ts#OPTIMIZED_ENTRY_HOST_DISPLAY
 
 ## Identifier ownership
 
