@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.7](https://github.com/contentful/optimization/compare/optimization-web-preview-panel-v2.0.6...optimization-web-preview-panel-v2.0.7) (2026-12-09)
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @contentful/optimization-web bumped to 2.2.0
+
 ## [2.0.6](https://github.com/contentful/optimization/compare/optimization-web-preview-panel-v2.0.5...optimization-web-preview-panel-v2.0.6) (2026-11-06)
 
 ### Dependencies
