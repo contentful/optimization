@@ -190,8 +190,11 @@ source: core-sdk#runtime/SnapshotRuntime.ts#SnapshotRuntime; core-sdk#runtime/Sn
   render context, a no-op unless `as={false}` and the entry is resolved) is a callback ref that calls
   `tracking.enableElement` for views, clicks (with `clickable`), and hovers, defaulting each to on
   unless its option is `false`, independent of automatic tracking settings, and calls
-  `tracking.clearElement` on detach. It is a no-op in the Next server renderer.
-  source: react-web-sdk#optimized-entry/optimizedEntryUtils.ts#resolveLoadingLayoutTarget; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#WrapperElement; react-web-sdk#optimized-entry/OptimizedEntry.tsx#OptimizedEntry; web-sdk#presentation/OptimizedEntryController.ts#OPTIMIZED_ENTRY_HOST_DISPLAY
+  `tracking.clearElement` on detach. It is a no-op in the Next server renderer. For custom clones, the root also exports
+  `useOptimizedEntrySnapshot`, `resolveChildren`/`resolveLoadingFallback`/`resolveErrorFallback`, and
+  `OPTIMIZED_ENTRY_HOST_DISPLAY`, plus the `OptimizedEntryTrackingRef`, `OptimizedEntryTrackingAttributes`,
+  `OptimizedEntrySnapshot`, and `OptimizedEntryWrapperElement` types.
+  source: react-web-sdk#optimized-entry/useOptimizedEntry.ts#useOptimizedEntrySnapshot; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#resolveChildren; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#resolveLoadingLayoutTarget; react-web-sdk#optimized-entry/optimizedEntryUtils.ts#WrapperElement; react-web-sdk#optimized-entry/OptimizedEntry.tsx#OptimizedEntry; web-sdk#presentation/OptimizedEntryController.ts#OPTIMIZED_ENTRY_HOST_DISPLAY
 
 ## Identifier ownership
 

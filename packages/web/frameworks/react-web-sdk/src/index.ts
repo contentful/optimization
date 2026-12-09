@@ -10,6 +10,11 @@ export type {
   ContentOptimizationHydrationMode,
   OptimizationHydrationMode,
 } from '@contentful/optimization-web/handoff'
+export { OPTIMIZED_ENTRY_HOST_DISPLAY } from '@contentful/optimization-web/presentation'
+export type {
+  OptimizedEntrySnapshot,
+  OptimizedEntryTrackingAttributes,
+} from '@contentful/optimization-web/presentation'
 export type {
   AutoPageEmissionContext,
   AutoPagePayload,
@@ -49,14 +54,23 @@ export type {
   OptimizedEntryProps,
   OptimizedEntryRenderContext,
   OptimizedEntryRenderProp,
+  OptimizedEntryWrapperElement,
 } from './optimized-entry/OptimizedEntry'
-export { useOptimizedEntry } from './optimized-entry/useOptimizedEntry'
+export {
+  resolveChildren,
+  resolveErrorFallback,
+  resolveLoadingFallback,
+} from './optimized-entry/optimizedEntryUtils'
+export type { OptimizedEntryChildren } from './optimized-entry/optimizedEntryUtils'
+export { useOptimizedEntry, useOptimizedEntrySnapshot } from './optimized-entry/useOptimizedEntry'
 export type {
   UseOptimizedEntryBaselineParams,
   UseOptimizedEntryManagedParams,
   UseOptimizedEntryParams,
   UseOptimizedEntryResult,
+  UseOptimizedEntrySnapshotParams,
 } from './optimized-entry/useOptimizedEntry'
+export type { OptimizedEntryTrackingRef } from './optimized-entry/useTrackingRef'
 export { LiveUpdatesProvider } from './provider/LiveUpdatesProvider'
 export type { LiveUpdatesProviderProps } from './provider/LiveUpdatesProvider'
 export { OptimizationProvider } from './provider/OptimizationProvider'
