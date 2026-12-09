@@ -37,7 +37,7 @@
   "devDependencies": {
     "@playwright/test": "1.64.1",
     "@types/express": "5.0.6",
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.4",
     "@types/qs": "6.15.1",
     "@types/supertest": "6.0.3",
     "@rstest/core": "0.12.6",
