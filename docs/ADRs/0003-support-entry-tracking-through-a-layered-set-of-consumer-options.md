@@ -6,19 +6,21 @@
 ## Summary
 
 The SDK tracks how visitors interact with Contentful entries: views, clicks, and hovers. The same
-tracking works with or without personalization. The SDK supports it through a ladder of options.
-The default needs almost no work from the integrator. Each step down the ladder hands the integrator
-more control over markup and lifecycle in exchange for more application code. This ADR records those
-options, who each one fits, and why the SDK keeps all of them.
+tracking works with or without personalization. The SDK supports it through a set of options.
+Options 1 to 4 form a ladder: the default needs almost no work from the integrator, and each step
+hands the integrator more control over markup and lifecycle in exchange for more application code.
+Options 5 to 7 cover composition in React and use without React. This ADR records those options, who
+each one fits, and why the SDK keeps all of them.
 
 ## Context
 
 ### Terms
 
 - **Integrator** - A customer engineer who adds personalization and analytics to an application.
-- **Baseline entry** - The Contentful entry an application asks for. **Resolved entry** - The
-  entry (baseline or variant) that is rendered for the visitor. An entry with no experience linked
-  to it resolves to itself, so it can be tracked without being personalized.
+- **Baseline entry** - The Contentful entry an application asks for.
+- **Resolved entry** - The entry (baseline or variant) that is rendered for the visitor. An entry
+  with no experience linked to it resolves to itself, so it can be tracked without being
+  personalized.
 - **Tracked element** - The DOM element the SDK observes for an entry.
 - **Tracking attributes** - `data-ctfl-*` attributes on a tracked element. `data-ctfl-entry-id` is
   the only required one. Others identify the baseline entry, optimization, variant, and
@@ -28,6 +30,37 @@ options, who each one fits, and why the SDK keeps all of them.
 - **Manual tracking** - The application registers an element with `tracking.enableElement()` and
   `clearElement()`, or reports an interaction directly with `trackView()`, `trackClick()`, or
   `trackHover()`. Registered elements need no attributes.
+- **Structure-sensitive code** - CSS or scripts that depend on the exact DOM around an entry, such
+  as child selectors, `:nth-child`, `parentElement` traversal, or scripts that walk the DOM.
+- **Insights events** - Events the SDK sends to the Insights API for entry interactions.
+- **Baseline reveal timeout** - The time after which the SDK renders the baseline entry if
+  resolution has not finished and no wrapper is hiding it.
+
+### How integrators differ
+
+Integrators differ in ways that are independent of each other, so no single position on a scale
+fits them all. Some differences affect how much the integrator wants to own. Others are hard
+constraints on what the application can accept.
+
+The team:
+
+- **Resources.** Engineers and time available for integration.
+- **Experience.** Junior to senior, with or without prior personalization or analytics work.
+- **Goals.** Personalization and analytics together, or analytics alone.
+
+The application:
+
+- **Framework and rendering mode.** React or another framework, and client-side, server-side, or
+  hybrid rendering.
+- **Existing markup.** Green-field applications, or brown-field applications with
+  structure-sensitive code.
+- **Code ownership.** Whether the team can change that structure-sensitive code, or it belongs to a
+  third party or another team.
+- **Component conventions.** Whether a design system already owns loading, error, and empty states.
+
+A small team new to personalization wants the least work. A brown-field application with markup it
+cannot change needs control over the DOM. A design system needs control over rendering states.
+Serving all three with one design would either burden the first or constrain the others.
 
 ### How tracking is layered
 
@@ -54,47 +87,51 @@ becomes tracked. Delivery is identical for all of them.
   in the Web SDK) switches automatic views, clicks, or hovers off globally. The per-entry
   `trackViews`, `trackClicks`, and `trackHovers` props override it for one entry. Manual
   registration ignores the global setting; opt out per interaction instead.
+- **One carrier per element.** Track an element with `trackingRef` or with `trackingAttributes`,
+  not both.
+- **Empty variants.** An empty variant renders nothing and is not tracked.
+- **Analytics without personalization.** An entry with no experience linked to it resolves to
+  itself immediately, and `OptimizedEntry` still emits tracking attributes for it, with the baseline
+  variant index and no optimization ID. Every option works for such entries, so an application that
+  wants analytics only can use any of them.
 
 The full mechanics are in [Interaction tracking in Web SDKs][concept-web].
 
-### Integrators differ
-
-One design cannot serve every integrator. They differ in:
-
-- Resources: engineers and time available for integration.
-- Experience: junior to senior, with or without prior personalization or analytics work.
-- Rendering mode: client-side, server-side, or hybrid.
-- Client-side complexity and maturity: green-field applications and brown-field applications with
-  legacy markup, CSS selectors, and DOM-crawling scripts.
-- Goals: personalization and analytics together, or analytics alone.
-
 ## Decision
 
-Offer entry tracking as layered options that share one foundation and one set of facilities.
+Support entry tracking as a set of options that share one foundation, and keep all of them.
+Integrators choose among them; maintainers maintain all of them.
 
-- Build everything on the framework-agnostic Web SDK so any framework can reach full coverage.
-- Make the common case the default: personalization and analytics are on, and the least work gets
-  a tracked entry.
-- Add options in increasing order of application ownership, each reached through the same
-  configuration object, components, hooks, and `tracking` methods.
-- Let the most advanced integrators compose the same facilities the SDK uses internally.
-- Fail gracefully: tracking problems are not surfaced to the visitor as errors.
+Every option follows these principles:
 
-All options below are supported. Integrators choose among them; maintainers maintain all of them.
+- **One foundation.** Everything builds on the framework-agnostic Web SDK, so any framework can reach
+  full coverage and every option shares one delivery path.
+- **Simple by default.** The default option turns on personalization and analytics together for the
+  least work.
+- **Control in exchange for ownership.** Each further option gives the integrator more control over
+  markup and lifecycle in return for more application code, through the same configuration object,
+  components, hooks, and `tracking` methods.
+- **Composable at the top.** Advanced integrators can assemble the facilities the SDK uses
+  internally (option 6).
+- **The visitor's experience comes first.** Tracking is secondary to what the visitor sees. A
+  tracking failure, missing consent or profile, or unsupported markup must not surface as an error,
+  break rendering, or change the content shown. This is a goal across the SDK suite, not only for
+  entry tracking.
 
 ## The options
 
-Options run from least integrator friction to most application ownership. Examples use
-`OptimizedEntry` from the React Web SDK unless an option says otherwise.
+Options 1 to 4 run from least integrator friction to most application ownership. Options 5 and 6
+compose the same facilities in React components that `OptimizedEntry` cannot express. Option 7 uses
+the Web SDK without React. Examples use `OptimizedEntry` from the React Web SDK unless an option says
+otherwise.
 
 Three conditions decide which option fits. Each option's lists refer back to them.
 
-- **Code ownership.** Markup-sensitive code, such as CSS child selectors or scripts that walk the
-  DOM, only justifies leaving the default wrapper when the integrator cannot change it, for example
-  because it is third-party or maintained by another team. Code the integrator owns is better
-  changed, which keeps option 1.
-- **Host validity.** A `div` is invalid inside hosts such as `ul`, `table`, `select`, SVG, or
-  phrasing-only parents.
+- **Code ownership.** Structure-sensitive code only justifies leaving the default wrapper when the
+  integrator cannot change it, for example because it is third-party or maintained by another team.
+  Code the integrator owns is better changed, which keeps option 1.
+- **Parent element validity.** A `div` is invalid inside parent elements such as `ul`, `table`,
+  `select`, or SVG, and inside phrasing-only parents.
 - **Loading and layout.** With a wrapper, the SDK renders the baseline hidden while loading, which
   reserves its real layout. Without a wrapper, the integrator supplies a `loadingFallback` sized to
   match, or accepts a layout shift.
@@ -112,23 +149,23 @@ attributes, so it adds no layout box.
 
 Use it when:
 
-- You want tracking and personalization with no extra decisions. This is the common case.
+- The integrator wants tracking and personalization with no extra decisions. This is the common
+  case.
 - The code around the entry can tolerate one extra `div`. Because the wrapper is
   `display: contents`, it does not affect flex or grid layout.
-- Any CSS or script that is sensitive to structure is yours to change.
+- Any structure-sensitive code is the integrator's to change (see Code ownership).
 
 Avoid it when:
 
-- CSS child selectors, `:nth-child`, `parentElement` traversal, or DOM-crawling scripts depend on
-  the exact structure and cannot be changed, for example because they come from a third party or
-  another team's package. If you own that code, update it instead.
-- The host rejects a `div`, such as `ul`, `table`, or `select`. Use option 2.
+- Structure-sensitive code depends on the exact structure and cannot be changed.
+- The parent element rejects a `div`, such as `ul`, `table`, or `select`. Use option 2.
 
 ### 2. Configured wrapper
 
 Keep the wrapper but choose its element and display. `as` accepts any HTML or SVG element that can
 have children. `displayContents={false}` keeps the wrapper's own box and semantics. `loadingAs` picks
-a valid loading element for hosts that reject `div` and `span`, such as `ul`, `tbody`, or `select`.
+a valid loading element for parent elements that reject `div` and `span`, such as `ul`, `tbody`, or
+`select`.
 `clickable` marks a non-semantic wrapper as a click target.
 
 ```tsx
@@ -143,22 +180,23 @@ a valid loading element for hosts that reject `div` and `span`, such as `ul`, `t
 
 Use it when:
 
-- The host requires a specific child element, such as `li` in a `ul`, or `tr` in a `tbody`.
-- Structure-sensitive code you cannot change keys on element type or position, and a wrapper of
+- The parent element requires a specific child element, such as `li` in a `ul`, or `tr` in a
+  `tbody`.
+- Structure-sensitive code that cannot be changed keys on element type or position, and a wrapper of
   the right element type satisfies it (for example `ul > li`).
 - Measuring the entry's visibility matters and its content has several root boxes or bare text.
   `displayContents={false}` gives the wrapper a real box, which the SDK measures directly. A
   `display: contents` wrapper is measured through its content.
-- You still want the SDK to own tracking with no extra wiring.
+- The integrator still wants the SDK to own tracking with no extra wiring.
 
 Avoid it when:
 
-- No extra element is acceptable, because the structure-sensitive code cannot change and keys on
+- No extra element is acceptable, because structure-sensitive code that cannot be changed keys on
   anything the wrapper would alter. Use option 3 or 4.
 
-### 3. No wrapper, tracking attributes on your element
+### 3. No wrapper, tracking attributes on the rendered element
 
-Pass `as={false}` and spread `trackingAttributes` onto the element you already render.
+Pass `as={false}` and spread `trackingAttributes` onto the element the component already renders.
 
 ```tsx
 <OptimizedEntry baselineEntry={entry} as={false} loadingFallback={<Skeleton />}>
@@ -172,31 +210,29 @@ Pass `as={false}` and spread `trackingAttributes` onto the element you already r
 
 Use it when:
 
-- The DOM must not gain an element because structure-sensitive code you cannot change depends on
-  it, or the host rejects any wrapper.
-- The element that should be tracked is one your component already renders.
+- The DOM must not gain an element because structure-sensitive code that cannot be changed depends
+  on it, or the parent element rejects any wrapper.
+- The element that should be tracked is one the component already renders.
 - Markup produced on the server must carry tracking attributes. Attributes survive in the HTML
   without client React, unlike a ref (see option 4).
 
 Avoid it when:
 
-- Code you cannot change enumerates or clones `dataset` or `attributes`, or rewrites an element's
-  attributes after render. Other `data-*` names cannot collide with `data-ctfl-*`, but such code
+- Code that cannot be changed enumerates or clones `dataset` or `attributes`, or rewrites an
+  element's attributes after render. Other `data-*` names cannot collide with `data-ctfl-*`, but such code
   can still strip or copy the SDK's attributes.
 - The element is a component that does not forward rest props, so the attributes are dropped. Use
   option 4 if it forwards a `ref`.
-- You change per-element `data-ctfl-track-*` overrides after the element mounts. The Web SDK reads
+- The integrator changes per-element `data-ctfl-track-*` overrides after the element mounts. The Web SDK reads
   them when it adds the element, so a later change has no effect until the element is re-added.
   Option 4 re-registers on change.
-- You need the loading area to reserve layout without sizing a fallback yourself. With no wrapper
-  the SDK withholds a baseline that would be hidden, so `loadingFallback` must hold the space. The
-  baseline renders after the baseline reveal timeout if resolution has not finished.
+- The loading area must reserve layout without a sized fallback. With no wrapper the SDK withholds
+  a baseline that would be hidden, so `loadingFallback` must hold the space. The baseline renders
+  after the baseline reveal timeout if resolution has not finished.
 
-An empty variant renders nothing and is not tracked.
+### 4. No wrapper, a ref on the rendered element
 
-### 4. No wrapper, a ref on your element
-
-`trackingRef` registers your element through `tracking.enableElement()` for views, clicks, and
+`trackingRef` registers the element through `tracking.enableElement()` for views, clicks, and
 hovers. It adds no data attributes and clears the registration on unmount. `trackViews`,
 `trackClicks`, and `trackHovers` set to `false` skip one interaction. `clickable` counts clicks on
 a non-semantic element.
@@ -209,11 +245,11 @@ a non-semantic element.
 
 Use it when:
 
-- Code you cannot change enumerates, clones, or strips `data-*` attributes, so the SDK's
+- Code that cannot be changed enumerates, clones, or strips `data-*` attributes, so the SDK's
   attributes would not survive.
 - The markup must stay free of SDK attributes.
 - The tracked element is a component that forwards `ref` but not rest props.
-- You want per-element opt-in with the global automatic settings off, or per-element options that
+- The integrator wants per-element opt-in with the global automatic settings off, or per-element options that
   change after mount. The ref registers through `tracking.enableElement()`, which does not depend on
   the global settings and re-registers when options change.
 
@@ -222,12 +258,10 @@ Avoid it when:
 - The markup is rendered on the server and is never hydrated by React. Refs do not run there, so
   use option 3. Tracking starts when the browser SDK runs either way.
 - The component cannot forward a `ref` to a DOM element. Use option 3 if it forwards rest props.
-- You rely on one global switch to turn tracking off. Ref-registered elements ignore it, so opt
+- The integrator relies on one global switch to turn tracking off. Ref-registered elements ignore it, so opt
   out per interaction with `trackViews`, `trackClicks`, or `trackHovers`.
-- You nest the same baseline entry under another tracked element. The Web SDK de-duplicates nested
+- The same baseline entry is nested under another tracked element. The Web SDK de-duplicates nested
   attribute-based entries with the same baseline ID, but not elements registered through a ref.
-
-For one element, use `trackingRef` or `trackingAttributes`, not both.
 
 ### 5. Hook in the component that owns the element
 
@@ -248,19 +282,23 @@ function Hero({ baselineEntry }: { baselineEntry: Entry }) {
 }
 ```
 
+The hook returns both carriers. Use `trackingRef` for a single element the component renders and
+owns. Use `trackingAttributes` when the element is server-rendered or its component forwards rest
+props but not a `ref`, with the same trade-offs as options 3 and 4.
+
 Use it when:
 
 - The tracked element is outside the render-prop child of `OptimizedEntry`, such as inside a
   design-system component or a deep child.
-- You need the resolved entry data outside JSX, for example for a prop, a hook, or an effect.
+- The resolved entry data is needed outside JSX, for example for a prop, a hook, or an effect.
 
 Avoid it when:
 
 - The same baseline entry can appear nested. `OptimizedEntry` warns and skips a nested copy; the
   hook does not.
-- You want the SDK to apply loading behavior. The hook reports `loadingPresentation` and
-  `isResolved`, and you render the loading state yourself.
-- You also wrap the same entry in `OptimizedEntry` and put `trackingRef` on a descendant. Track
+- The integrator wants the SDK to apply loading behavior. The hook reports `loadingPresentation` and
+  `isResolved`, and the component renders the loading state itself.
+- The same entry is also wrapped in `OptimizedEntry` and put `trackingRef` on a descendant. Track
   each entry on one element.
 
 ### 6. Your own `OptimizedEntry`-style component
@@ -268,7 +306,7 @@ Avoid it when:
 For a design system with its own loading, error, and empty-variant behavior, compose the SDK's
 building blocks: `useOptimizedEntry` with `loadingPresentation` and `hasCustomLoadingFallback`, plus
 the exported `resolveLoadingFallback`, `resolveErrorFallback`, `resolveChildren`, and
-`OPTIMIZED_ENTRY_HOST_DISPLAY`.
+`OPTIMIZED_ENTRY_HOST_DISPLAY`. The component can attach either carrier, as in option 5.
 
 ```tsx
 function ManagedCard({ entryId, loadingFallback }: ManagedCardProps) {
@@ -292,17 +330,17 @@ function ManagedCard({ entryId, loadingFallback }: ManagedCardProps) {
 
 Use it when:
 
-- You are building a shared component whose loading, error, or empty-variant states `OptimizedEntry`
+- The integrator is building a shared component whose loading, error, or empty-variant states `OptimizedEntry`
   cannot express, such as a design system's own skeleton, error card, or empty-state layout.
 - Neither a wrapper nor a hook inside one component fits, because the component also owns the
   element and its states.
 
 Avoid it when:
 
-- You want `OptimizedEntry`'s duplicate-baseline guard, hidden loading placeholder, or
-  `onEntryResolved` and `onEntryError` callbacks. You would reimplement each.
+- The integrator wants `OptimizedEntry`'s duplicate-baseline guard, hidden loading placeholder, or
+  `onEntryResolved` and `onEntryError` callbacks. Each would be reimplemented.
 - A configured wrapper or option 5 would do. The component then follows changes in the SDK's
-  exported helpers at your cost.
+  exported helpers at the integrator's cost.
 
 ### 7. Web SDK directly
 
@@ -331,38 +369,39 @@ optimization.tracking.enableElement('views', element, {
 })
 optimization.tracking.clearElement('views', element)
 
-// Element-free: you supply the identifiers and durations.
+// Element-free: the application supplies the identifiers and durations.
 await optimization.trackView({ componentId: baselineEntry.sys.id, viewId: crypto.randomUUID(), viewDurationMs: 0 })
 await optimization.trackClick({ componentId: baselineEntry.sys.id })
 ```
 
 Use it when:
 
-- The application is not React, or you are building a framework adapter.
+- The application is not React, or the integrator is building a framework adapter.
 - No DOM element represents the interaction, such as a conversion that happens elsewhere.
-- You want full control of when, and for which element, an interaction is reported.
+- The integrator wants full control of when, and for which element, an interaction is reported.
 
 Avoid it when:
 
-- You want the SDK to handle loading, the baseline reveal, or live re-resolution. The Web SDK
-  provides `resolveOptimizedEntry()`, but you render and update the result.
-- You call `trackView()` or `trackClick()` directly and expect the SDK to supply a view ID, a
-  duration, or deduplication. You supply `viewId` and `viewDurationMs`, and you decide when to
-  report.
+- The integrator wants the SDK to handle loading, the baseline reveal, or live re-resolution. The
+  Web SDK provides `resolveOptimizedEntry()`, but the integrator renders and updates the result.
+- The integrator calls `trackView()` or `trackClick()` directly and expects the SDK to supply a
+  view ID, a duration, or deduplication. The integrator supplies `viewId` and `viewDurationMs` and
+  decides when to report.
 - Clicks must count on a non-semantic element. Direct `trackClick()` has no click-path rules, but
   element-based click detection needs a clickable path, or `clickable: true`.
-- You register elements that stay in the document after tracking should stop. Call
+- The integrator registers elements that stay in the document after tracking should stop. Call
   `clearElement()` for those. The SDK drops overrides for elements removed from the document.
 
-### Server-rendered markup in Next.js
+## Server-rendered markup in Next.js
 
-Server rendering adds no separate tracking concept. The server writes the same tracking attributes, and
-the browser's automatic tracking observes the markup after load.
+Server rendering is not an additional option. It applies options 1 to 3 on the server: the server
+writes the same tracking attributes, and the browser's automatic tracking observes the markup after
+load.
 
 - The server `OptimizedEntry` renders a wrapper with tracking attributes, or no wrapper with
   `as={false}` and `trackingAttributes` in the render context, as in options 1 to 3. The server
   `trackingRef` does nothing because refs do not run on the server.
-- For markup you render yourself, `getServerTrackingAttributes()` from
+- For markup the integrator renders directly, `getServerTrackingAttributes()` from
   `@contentful/optimization-nextjs/tracking-attributes` builds the attributes from a baseline entry
   and its resolved data.
 - `OptimizationAnalyticsRoot` starts a browser analytics runtime for server, static, or Edge
@@ -372,32 +411,26 @@ the browser's automatic tracking observes the markup after load.
 
 See the [App Router][nextjs-app] and [Pages Router][nextjs-pages] guides.
 
-### Analytics without personalization
-
-Personalization is not a prerequisite for tracking. An entry with no experience linked to it
-resolves to itself immediately, and `OptimizedEntry` still emits tracking attributes for it, with
-the baseline variant index and no optimization ID. Every option above works for such entries.
-Applications that want analytics only can use `OptimizedEntry` on plain entries, use
-`OptimizationAnalyticsRoot` for server-rendered markup, or use the Web SDK directly (option 7).
-
 ## Why the breadth is justified
 
 The table maps integrator situations to the options that serve them. No single option appears in
 every row, which is the reason the SDK keeps more than one.
 
-| Integrator situation                                                    | Options that fit | What decides it                                                     |
-| ----------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------- |
-| Small team, little personalization experience, wants analytics quickly  | 1                | Nothing about the host needs a decision.                            |
-| Green-field app, no markup constraints                                  | 1, 2             | Whether the host accepts a `div`.                                   |
-| Brown-field app with structure-sensitive code the team can change       | 1, 2             | Update the code; the wrapper is then harmless.                      |
-| Brown-field app with structure-sensitive code the team cannot change    | 2, 3, 4          | Whether a wrapper of the right element type is enough.              |
-| Structural hosts such as lists, tables, and selects                     | 2, 3, 4          | Whether the host accepts the wrapper element.                       |
-| Code that strips, clones, or enumerates `data-*` attributes             | 4, 5, 7          | Attributes must not be the only carrier.                            |
-| Design system with its own loading, error, and empty states             | 5, 6             | Whether the tracked element lives in the render-prop child.         |
-| Server-rendered or static markup, including Edge                        | 1, 2, 3, Next.js | Attributes survive without client React; refs need it.              |
-| Analytics only, no personalization                                      | Any              | Entries without an experience resolve to themselves.                |
-| Non-React framework or custom adapter                                   | 7                | No React layer is available.                                        |
-| Interactions with no rendered entry, such as conversions                | 7                | No element exists to observe.                                       |
+| Integrator situation                                                    | Options that fit | What decides it                                                                                                 |
+| ----------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| Small team, little personalization experience, wants analytics quickly  | 1                | Nothing about the parent element or surrounding code needs a decision.                                          |
+| Green-field app, no markup constraints                                  | 1, 2             | Whether the parent element accepts a `div`.                                                                     |
+| Brown-field app with structure-sensitive code the team can change       | 1, 2             | Update the code; the wrapper is then harmless.                                                                  |
+| Brown-field app with structure-sensitive code the team cannot change    | 2, 3, 4          | Whether a wrapper of the right element type is enough.                                                          |
+| Lists, tables, and selects as parent elements                           | 2, 3, 4          | Whether the parent element accepts the wrapper element.                                                         |
+| Code that strips, clones, or enumerates `data-*` attributes             | 4, 5, 6\*, 7     | Attributes must not be the only carrier.                                                                        |
+| Design system with its own loading, error, and empty states             | 5, 6             | Whether the tracked element lives in the render-prop child.                                                     |
+| Server-rendered or static markup, including Edge                        | 1, 2, 3          | Attributes survive without client React; refs need it. See [Server-rendered markup in Next.js](#server-rendered-markup-in-nextjs). |
+| Analytics only, no personalization                                      | Any              | Entries without an experience resolve to themselves.                                                            |
+| Non-React framework or custom adapter                                   | 7                | No React layer is available.                                                                                    |
+| Interactions with no rendered entry, such as conversions                | 7                | No element exists to observe.                                                                                   |
+
+\* Option 6 can use either `trackingRef` or `trackingAttributes`. In this row it must use the ref.
 
 ## Consequences
 
@@ -407,6 +440,9 @@ every row, which is the reason the SDK keeps more than one.
 - The React layer exposes several surfaces (`OptimizedEntry` props, render context, hook results,
   exported helpers) that must stay consistent with the Web SDK's attributes and `tracking` methods.
   The Next.js adapter mirrors them.
+- Keeping every option has a cost. Maintainers carry a larger test and reference-implementation
+  matrix, and each public change to the Web SDK's attributes or `tracking` methods must be mirrored
+  across the React, Next.js, and direct-use surfaces. Drift between them is the main risk.
 - Reference implementations cover common and some uncommon cases. They cannot cover every
   combination, so the guides explain each option and its constraints.
 - Integrators who choose options 3 to 7 accept ownership of markup, cleanup, and constraints
@@ -476,8 +512,8 @@ export function track(node: HTMLElement, data: TrackedEntryData) {
 
 ```ts
 export const vTrack: Directive<HTMLElement, TrackedEntryData> = {
-  mounted: (el, { value }) => optimization.tracking.enableElement('views', el, { data: () => value }),
-  updated: (el, { value }) => optimization.tracking.enableElement('views', el, { data: () => value }),
+  mounted: (el, { value }) => optimization.tracking.enableElement('views', el, { data: value }),
+  updated: (el, { value }) => optimization.tracking.enableElement('views', el, { data: value }),
   unmounted: (el) => optimization.tracking.clearElement('views', el),
 }
 ```
