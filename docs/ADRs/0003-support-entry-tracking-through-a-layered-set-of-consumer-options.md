@@ -139,7 +139,8 @@ Three conditions decide which option fits. Each option's lists refer back to the
 ### 1. Default wrapper
 
 `OptimizedEntry` renders a `div` with `display: contents`. The wrapper carries the tracking
-attributes, so it adds no layout box.
+attributes, so it adds no layout box. `wrapperProps` customizes the wrapper's attributes without
+leaving the default element (see option 2).
 
 ```tsx
 <OptimizedEntry baselineEntry={entry}>
@@ -166,7 +167,8 @@ Keep the wrapper but choose its element and display. `as` accepts any HTML or SV
 have children. `displayContents={false}` keeps the wrapper's own box and semantics. `loadingAs` picks
 a valid loading element for parent elements that reject `div` and `span`, such as `ul`, `tbody`, or
 `select`.
-`clickable` marks a non-semantic wrapper as a click target.
+`clickable` marks a non-semantic wrapper as a click target. `wrapperProps` passes `className`, `id`,
+`style`, `aria-*`, and `data-*` attributes to the wrapper in every render state.
 
 ```tsx
 <ul>
@@ -187,6 +189,10 @@ Use it when:
 - Measuring the entry's visibility matters and its content has several root boxes or bare text.
   `displayContents={false}` gives the wrapper a real box, which the SDK measures directly. A
   `display: contents` wrapper is measured through its content.
+- The integrator needs styling or accessibility hooks on the wrapper, such as `className`, `id`, or
+  `aria-*`, through `wrapperProps`. A consumer `style` is merged after `display: contents`, so it can
+  override `display`, but the loading `visibility: hidden` always wins. `data-ctfl-*` attributes are
+  reserved for tracking, and the SDK's values override them.
 - The integrator still wants the SDK to own tracking with no extra wiring.
 
 Avoid it when:
@@ -401,6 +407,9 @@ load.
 - The server `OptimizedEntry` renders a wrapper with tracking attributes, or no wrapper with
   `as={false}` and `trackingAttributes` in the render context, as in options 1 to 3. The server
   `trackingRef` does nothing because refs do not run on the server.
+- The server `OptimizedEntry` matches the client component: it defaults to `display: contents`,
+  honors `displayContents`, and accepts `wrapperProps`. Direct props take precedence over
+  `wrapperProps`.
 - For markup the integrator renders directly, `getServerTrackingAttributes()` from
   `@contentful/optimization-nextjs/tracking-attributes` builds the attributes from a baseline entry
   and its resolved data.
