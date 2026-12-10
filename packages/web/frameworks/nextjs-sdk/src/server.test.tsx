@@ -519,4 +519,30 @@ describe('Next.js server helpers', () => {
       className: 'entry',
     })
   })
+
+  it('applies wrapperProps and display: contents, with direct props taking precedence', () => {
+    const element = ServerOptimizedEntry({
+      baselineEntry,
+      children: 'Rendered content',
+      className: 'direct',
+      resolvedData,
+      wrapperProps: { className: 'wrapper', id: 'hero', style: { color: 'red' } },
+    })
+
+    expect(element.props).toMatchObject({
+      className: 'direct',
+      id: 'hero',
+      style: { color: 'red', display: 'contents' },
+      'data-ctfl-baseline-id': 'baseline-entry',
+    })
+
+    const plain = ServerOptimizedEntry({
+      baselineEntry,
+      children: 'Rendered content',
+      displayContents: false,
+      resolvedData,
+    })
+
+    expect(plain.props).toMatchObject({ style: {} })
+  })
 })

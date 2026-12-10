@@ -16,6 +16,7 @@ import type {
   UniversalEventBuilderArgs,
 } from '@contentful/optimization-node/core-sdk'
 import { createPageContextFromUrl } from '@contentful/optimization-node/core-sdk'
+import type { OptimizedEntryWrapperProps } from '@contentful/optimization-react-web'
 import type { ChainModifiers, EntrySkeletonType, LocaleCode } from 'contentful'
 import type { JSX, ReactElement, ReactNode } from 'react'
 import type { NextjsCookieReader } from './bound-component-types'
@@ -188,6 +189,8 @@ type ServerOptimizedEntryOwnProps<
   readonly children?: ReactNode
   /** Render the wrapper with `display: contents`, matching the client component. Defaults to `true`. */
   readonly displayContents?: boolean
+  /** Attributes for the wrapper element, matching the client component. Direct props take precedence. */
+  readonly wrapperProps?: OptimizedEntryWrapperProps
 } & (
     | {
         readonly baselineEntry: ServerTrackingBaselineEntry<S, M, L>
@@ -464,11 +467,13 @@ export function ServerOptimizedEntry<
     baselineEntry: _baselineEntry,
     resolvedData: _resolvedData,
     result: _result,
+    wrapperProps,
     ...rendererProps
   } = props
   const { baselineEntry, resolvedData } = getServerOptimizedEntryData(props)
 
   return renderOptimizedEntryOnServer({
+    ...wrapperProps,
     ...rendererProps,
     baselineEntry,
     resolvedData,
