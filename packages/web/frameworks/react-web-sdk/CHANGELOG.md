@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.2.1](https://github.com/contentful/optimization/compare/optimization-react-web-v2.2.0...optimization-react-web-v2.2.1) (2026-12-10)
+
+### Bug Fixes
+
+- **react-web:** add OptimizedEntry wrapperProps and server display: contents ([#609](https://github.com/contentful/optimization/issues/609)) ([ff9db83](https://github.com/contentful/optimization/commit/ff9db8394fabce672727d947747b33c0ff8aeba5))
+
 ## [2.2.0](https://github.com/contentful/optimization/compare/optimization-react-web-v2.1.3...optimization-react-web-v2.2.0) (2026-12-09)
 
 ### Features
