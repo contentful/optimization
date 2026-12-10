@@ -450,6 +450,35 @@ describe('Next.js App Router v2 binding', () => {
     expect(html).toContain(`data-ctfl-entry-id="${variantEntry.sys.id}"`)
   })
 
+  it('renders the wrapper with display: contents and passes wrapperProps through', async () => {
+    setCurrentNextRequest()
+    mockRequestPage({ accepted: true, data: optimizationData })
+    const { request } = bindNextjsAppRouterServerOptimization(sdkConfig)
+
+    const entry = await request.OptimizedEntry({
+      baselineEntry: optimizedEntry,
+      children: 'content',
+      wrapperProps: {
+        className: 'card',
+        'data-extra': 'yes',
+        style: { color: 'red' },
+      },
+    })
+    const html = await renderToHtml(entry)
+
+    expect(html).toContain('class="card"')
+    expect(html).toContain('data-extra="yes"')
+    expect(html).toContain('display:contents')
+    expect(html).toContain('color:red')
+
+    const plain = await request.OptimizedEntry({
+      baselineEntry: optimizedEntry,
+      children: 'content',
+      displayContents: false,
+    })
+    expect(await renderToHtml(plain)).not.toContain('display:contents')
+  })
+
   it('keeps selected content behind request initialization after managed fetching finishes', async () => {
     setCurrentNextRequest()
     const experienceStarted = Promise.withResolvers<undefined>()

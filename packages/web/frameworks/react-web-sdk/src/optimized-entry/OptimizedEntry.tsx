@@ -5,7 +5,6 @@ import type {
 } from '@contentful/optimization-web/core-sdk'
 import {
   createOptimizedEntryLoadingEntry,
-  OPTIMIZED_ENTRY_HOST_DISPLAY,
   type OptimizedEntryTrackingAttributes,
 } from '@contentful/optimization-web/presentation'
 import type { ChainModifiers, Entry, EntrySkeletonType, LocaleCode } from 'contentful'
@@ -22,6 +21,7 @@ import {
   resolveLoadingFallback,
   resolveLoadingLayoutTarget,
   resolveLoadingLayoutTargetStyle,
+  resolveWrapperAttributes,
   type ErrorFallback,
   type LoadingFallback,
   type LoadingLayoutTarget,
@@ -29,6 +29,7 @@ import {
   type OptimizedEntryRenderContext as OptimizedEntryRenderContextType,
   type RenderProp,
   type WrapperElement,
+  type WrapperProps,
 } from './optimizedEntryUtils'
 import {
   useManagedBaselineEntry,
@@ -45,6 +46,7 @@ export type OptimizedEntryRenderContext<
   L extends LocaleCode = LocaleCode,
 > = OptimizedEntryRenderContextType<S, M, L>
 export type OptimizedEntryWrapperElement = WrapperElement
+export type OptimizedEntryWrapperProps = WrapperProps
 export type OptimizedEntryRenderProp<
   S extends EntrySkeletonType = EntrySkeletonType,
   M extends ChainModifiers = ChainModifiers,
@@ -101,6 +103,14 @@ interface OptimizedEntrySharedProps<
    * Defaults to `true`.
    */
   displayContents?: boolean
+  /**
+   * Attributes passed through to the wrapper element, such as `className`, `id`, `style`, `aria-*`,
+   * and `data-*` attributes. They apply while loading, on error fallback, and when resolved.
+   * A `style` is merged after `display: contents`, so it can override `display`; the loading
+   * `visibility: hidden` always wins. `data-ctfl-*` attributes are reserved for tracking. Has no effect
+   * when `as` is `false`.
+   */
+  wrapperProps?: OptimizedEntryWrapperProps
   /**
    * Optional test id prop.
    */
@@ -253,16 +263,14 @@ function resolveEntrySource(
   }
 }
 
-const CONTENTS_WRAPPER_STYLE = Object.freeze({ display: OPTIMIZED_ENTRY_HOST_DISPLAY })
-
 interface OptimizedEntryFrameProps {
   readonly children: ReactNode
   readonly currentAndAncestorBaselineIds: ReadonlySet<string>
-  readonly dataTestId: string | undefined
   readonly displayContents: boolean
   readonly hostAttributes?: Record<string, string | number | boolean | undefined>
   /** When set, the wrapper itself is the loading layout target and receives this visibility. */
   readonly loadingVisibility?: 'hidden' | 'visible'
+  readonly wrapperProps?: WrapperProps
   /** When `undefined`, no element is rendered and only the nesting context wraps the children. */
   readonly Wrapper: WrapperElement | undefined
 }
@@ -270,10 +278,10 @@ interface OptimizedEntryFrameProps {
 function OptimizedEntryFrame({
   children,
   currentAndAncestorBaselineIds,
-  dataTestId,
   displayContents,
   hostAttributes,
   loadingVisibility,
+  wrapperProps,
   Wrapper,
 }: OptimizedEntryFrameProps): JSX.Element {
   if (Wrapper === undefined) {
@@ -284,20 +292,16 @@ function OptimizedEntryFrame({
     )
   }
 
-  const isLoadingLayoutTarget = loadingVisibility !== undefined
-  const style = {
-    ...(displayContents ? CONTENTS_WRAPPER_STYLE : undefined),
-    visibility: loadingVisibility === 'hidden' ? 'hidden' : undefined,
-  }
-
   return (
     <OptimizedEntryNestingContext.Provider value={currentAndAncestorBaselineIds}>
       {createElement(
         Wrapper,
         {
-          style,
-          'data-ctfl-loading-layout-target': isLoadingLayoutTarget ? 'true' : undefined,
-          'data-testid': dataTestId,
+          ...resolveWrapperAttributes({
+            displayContents,
+            loadingVisibility,
+            wrapperProps,
+          }),
           ...hostAttributes,
         },
         children,
@@ -360,7 +364,6 @@ interface OptimizedEntryBodyProps {
   readonly baselineEntry: Entry
   readonly children: OptimizedEntryChildren
   readonly currentAndAncestorBaselineIds: ReadonlySet<string>
-  readonly dataTestId: string | undefined
   readonly displayContents: boolean
   readonly error: Error | undefined
   readonly errorFallback: OptimizedEntryErrorFallback | undefined
@@ -371,6 +374,7 @@ interface OptimizedEntryBodyProps {
   readonly renderContext: OptimizedEntryRenderContext
   readonly snapshot: ReturnType<typeof useOptimizedEntrySnapshot>
   readonly loadingTarget: LoadingLayoutTarget | undefined
+  readonly wrapperProps: WrapperProps | undefined
 }
 
 function renderOptimizedEntryBody({
@@ -378,7 +382,6 @@ function renderOptimizedEntryBody({
   baselineEntry,
   children,
   currentAndAncestorBaselineIds,
-  dataTestId,
   displayContents,
   error,
   errorFallback,
@@ -389,6 +392,7 @@ function renderOptimizedEntryBody({
   renderContext,
   loadingTarget,
   snapshot,
+  wrapperProps,
 }: OptimizedEntryBodyProps): JSX.Element | null {
   if (hasDuplicateBaselineAncestor) {
     return null
@@ -396,8 +400,8 @@ function renderOptimizedEntryBody({
 
   const frameProps = {
     currentAndAncestorBaselineIds,
-    dataTestId,
     displayContents,
+    wrapperProps,
     Wrapper,
   }
 
@@ -473,6 +477,7 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
     loadingAs,
     testId,
     'data-testid': dataTestIdProp,
+    wrapperProps: wrapperPropsProp,
     loadingFallback,
     errorFallback,
     onEntryError,
@@ -554,7 +559,6 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
     baselineEntry,
     children,
     currentAndAncestorBaselineIds,
-    dataTestId: dataTestIdProp ?? testId,
     displayContents,
     error: managedEntry.error,
     errorFallback,
@@ -565,6 +569,7 @@ export function OptimizedEntry(props: OptimizedEntryProps): JSX.Element | null {
     renderContext,
     loadingTarget,
     snapshot,
+    wrapperProps: { 'data-testid': dataTestIdProp ?? testId, ...wrapperPropsProp },
   })
 }
 

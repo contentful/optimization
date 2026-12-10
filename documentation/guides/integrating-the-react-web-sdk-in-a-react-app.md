@@ -662,6 +662,11 @@ Two more facts hold everywhere:
     in some browsers, from the accessibility tree. When you choose `as` for its semantics, such as
     `'li'`, `'ul'`, `'nav'`, table parts, or headings, also pass `displayContents={false}` so the
     element keeps its default display. Keep the default for plain `div` or `span` wrappers.
+  - **Pass attributes to the wrapper with `wrapperProps`.** It accepts `className`, `id`, `style`,
+    `aria-*`, and `data-*` attributes, and applies them while loading, on the error fallback, and
+    when resolved. A `style` merges after `display: contents` (so it can override `display`), and the
+    loading `visibility: hidden` always wins. Do not set `data-ctfl-*` attributes, which are reserved
+    for tracking. It has no effect with `as={false}`.
   - While loading, the SDK renders a neutral `div` or `span` inside the wrapper to reserve layout,
     chosen by the wrapper's content model. For wrappers that cannot contain either, such as `'ul'`,
     `'table'`, or `'select'`, set `loadingAs` to a valid child element (for example
@@ -1557,7 +1562,7 @@ attributes instead of the ref, spread `trackingAttributes` onto the element; use
 - **Merge tags and `onEntryResolved`.** The render context's `getMergeTagValue` and the
   `onEntryResolved` callback are not available. Call `useOptimization().getMergeTagValue(...)` for
   merge tags.
-- **The `loadingAs`, `displayContents`, and `testId` props**, which only apply to the wrapper.
+- **The `loadingAs`, `displayContents`, `wrapperProps`, and `testId` props**, which only apply to the wrapper.
 
 ## Production checks
 

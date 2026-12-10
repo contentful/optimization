@@ -3,7 +3,14 @@ import type {
   OptimizedEntryRenderContext,
 } from '@contentful/optimization-react-web'
 import type { ChainModifiers, EntrySkeletonType, LocaleCode } from 'contentful'
-import { createElement, Fragment, type JSX, type ReactElement, type ReactNode } from 'react'
+import {
+  createElement,
+  Fragment,
+  type CSSProperties,
+  type JSX,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import {
   getServerTrackingAttributes,
   type ServerTrackingAttributeOptions,
@@ -37,7 +44,10 @@ type ServerEntryRendererOwnProps<
   readonly as?: TElement | false
   readonly baselineEntry: ServerTrackingBaselineEntry<S, M, L>
   readonly children?: ReactNode
-  /** Accepted for parity with the client component; the server wrapper has no display styling. */
+  /**
+   * Whether the wrapper is rendered with `display: contents`, matching the client component.
+   * Defaults to `true`. A `style` prop is merged after it, so it can override `display`.
+   */
   readonly displayContents?: boolean
   /** Accepted for parity with the client component; the server renders no loading element. */
   readonly loadingAs?: keyof JSX.IntrinsicElements | false
@@ -57,6 +67,9 @@ type ServerEntryRendererProps<
     keyof ServerEntryRendererOwnProps<TElement, S, M, L> | DataCtflAttributeName
   >
 
+/** Matches `OPTIMIZED_ENTRY_HOST_DISPLAY`, which cannot be imported from the client entry here. */
+const CONTENTS_WRAPPER_STYLE = { display: 'contents' }
+
 export function renderOptimizedEntryOnServer<
   TElement extends keyof JSX.IntrinsicElements = 'div',
   S extends EntrySkeletonType = EntrySkeletonType,
@@ -67,7 +80,7 @@ export function renderOptimizedEntryOnServer<
   baselineEntry,
   children,
   clickable,
-  displayContents: _displayContents,
+  displayContents = true,
   loadingAs: _loadingAs,
   resolvedData,
   trackClicks,
@@ -76,6 +89,7 @@ export function renderOptimizedEntryOnServer<
   ...htmlProps
 }: ServerEntryRendererProps<TElement, S, M, L>): ReactElement {
   const Element = as ?? 'div'
+  const { style, ...attributes }: { style?: CSSProperties } & Record<string, unknown> = htmlProps
   const trackingAttributes: ServerTrackingAttributes = getServerTrackingAttributes(
     baselineEntry,
     resolvedData,
@@ -93,7 +107,15 @@ export function renderOptimizedEntryOnServer<
     return createElement(Fragment, null, content)
   }
 
-  return createElement(Element, { ...htmlProps, ...trackingAttributes }, content)
+  return createElement(
+    Element,
+    {
+      ...attributes,
+      style: { ...(displayContents ? CONTENTS_WRAPPER_STYLE : undefined), ...style },
+      ...trackingAttributes,
+    },
+    content,
+  )
 }
 
 export function resolveOptimizedEntryChildren(

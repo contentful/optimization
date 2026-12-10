@@ -573,6 +573,17 @@ default display and accessibility semantics:
 
 Keep the default for plain `div` or `span` wrappers.
 
+Use `wrapperProps` to put attributes such as `className`, `id`, `style`, `aria-*`, and `data-*` on the
+wrapper. They apply while loading, on the error fallback, and when resolved. A `style` is merged after
+`display: contents`, so it can override `display`, but the loading `visibility: hidden` always wins.
+Do not set `data-ctfl-*` attributes; they are reserved for tracking:
+
+```tsx
+<OptimizedEntry baselineEntry={entry} wrapperProps={{ className: 'card', id: 'hero' }}>
+  {(resolvedEntry) => <CardContent entry={resolvedEntry} />}
+</OptimizedEntry>
+```
+
 While loading, content is hidden inside a `span` or `div` chosen from the wrapper. For wrappers that
 reject both, such as `ul`, `table`, or `select`, set `loadingAs` to a valid child element, or pass
 `loadingAs={false}` to hide the wrapper itself:
