@@ -40,11 +40,11 @@
     "react-native-screens": "4.27.0"
   },
   "devDependencies": {
-    "@babel/core": "7.29.17",
+    "@babel/core": "7.29.21",
     "@babel/plugin-proposal-decorators": "7.29.17",
     "@babel/plugin-transform-class-static-block": "7.29.17",
     "@babel/plugin-transform-export-namespace-from": "7.29.17",
-    "@babel/runtime": "7.29.17",
+    "@babel/runtime": "7.29.20",
     "@jest/globals": "30.5.2",
     "@react-native-community/cli": "20.2.0",
     "@react-native-community/cli-platform-android": "20.2.0",
